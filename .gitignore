@@ -1,0 +1,91 @@
+# ==========================================================
+# FastenTracker .gitignore
+# Schützt Secrets, Build-Artefakte und persönliche Daten.
+# ==========================================================
+
+# --- SECRETS / SIGNING (NIEMALS committen!) ---
+*.jks
+*.keystore
+**/keystore.properties
+**/key.properties
+gradle.properties
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+
+# --- PERSÖNLICHE DATEN ---
+# Exportierte Fastendaten / Backups
+*.csv
+backup*.json
+fastentracker-backup*.json
+*export*.json
+
+# --- DEPENDENCIES ---
+node_modules/
+.pnp
+.pnp.js
+
+# --- EXPO ---
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
+
+# --- NATIVE BUILDS ---
+# Android
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/release/
+android/app/debug/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# iOS (falls je relevant)
+ios/build/
+ios/Pods/
+ios/*.xcworkspace/xcuserdata/
+
+# --- METRO / RN ---
+.metro-health-check*
+metro.config.js.bak
+
+# --- LOGS ---
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.swp
+
+# --- TYPESCRIPT ---
+*.tsbuildinfo
+
+.idea/
+.vscode/
+
+# Lokale Notizen & alte Backups
+DOS Befehl.txt
+*-Stand*.txt
+*_old_working*.txt
+* - Kopie.*
+new.png
+Gemini_Generated_Image_*.png
+
+# Fehlbenannte gitignore
+/gitignore
