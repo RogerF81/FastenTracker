@@ -17,7 +17,7 @@ import DeviceInfo from 'react-native-device-info';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Localization from 'expo-localization';
 import { I18n } from 'i18n-js';
-import i18n, { t } from './translations';
+import i18n, { t, currentLang } from './translations';
 
 // --- CONFIG ---
 Notifications.setNotificationHandler({
@@ -422,6 +422,7 @@ export default function App() {
   const [lastGraceDate, setLastGraceDate] = useState(null);
   const [pendingJokerDate, setPendingJokerDate] = useState(null);
   const [lastBonusWeek, setLastBonusWeek] = useState(null); // Marker für zuletzt bewertete Kalenderwoche (Wochen-Boni)
+  const [showBonusModal, setShowBonusModal] = useState(false);
   // Joker batch system
   const [jokerBatches, setJokerBatches] = useState([]); // [{id, amount, earnedDate, windowDays}]
   const [importedJokers, setImportedJokers] = useState(0);       // original import N
@@ -1079,6 +1080,7 @@ export default function App() {
         if (isEditingStart) { setIsEditingStart(false); return true; }
         if (showBackupModal) { setShowBackupModal(false); return true; }
         if (showJokerInfoModal) { setShowJokerInfoModal(false); return true; }
+        if (showBonusModal) { setShowBonusModal(false); return true; }
         if (showSerieInfoModal) { setShowSerieInfoModal(false); return true; }
         if (showStreakCorrectionModal) { setShowStreakCorrectionModal(false); return true; }
         if (showVacationModal) { setShowVacationModal(false); return true; }
@@ -1093,7 +1095,7 @@ export default function App() {
       };
       const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
       return () => sub.remove();
-    }, [view, showModal, isEditingStart, showBackupModal, showMigrationModal, showVacationModal, showSettingsTimePicker, showJokerInfoModal, showSerieInfoModal, showStreakCorrectionModal])
+    }, [view, showModal, isEditingStart, showBackupModal, showMigrationModal, showVacationModal, showSettingsTimePicker, showJokerInfoModal, showSerieInfoModal, showStreakCorrectionModal, showBonusModal])
   );
 
   const getFastingPhase = (ms) => {
@@ -1385,6 +1387,59 @@ export default function App() {
     const start = getStartOfWeek();
     // Zählt jetzt nach END-Datum
     return fastingHistory.filter(e => e.targetReached && new Date(e.end) >= start && new Date(e.end) <= new Date()).length;
+  };
+
+  // Berechnet den aktuellen Stand aller Joker-Verdienstmöglichkeiten für das Übersichts-Popup.
+  const getBonusProgress = () => {
+    const now = new Date();
+    const weekStart = getStartOfWeek();
+
+    // 1) Basis: +1 pro 7 gefastete Tage
+    const baseDone = weeksClean % 7;
+    const baseLeft = 7 - baseDone;
+
+    // 2) Durchhalte: +2 alle 28 gefastete Tage
+    const streakDone = weeksClean % 28;
+    const streakLeft = 28 - streakDone;
+
+    // 3) Jahrestag: +10 am App-Jahrestag (erster Fasten-Eintrag)
+    const firstFast = [...fastingHistory].filter(e => e.type === 'fast').sort((a, b) => new Date(a.start) - new Date(b.start))[0];
+    let anniversaryDaysLeft = null;
+    if (firstFast) {
+      const first = new Date(firstFast.start);
+      let next = new Date(now.getFullYear(), first.getMonth(), first.getDate());
+      if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+        next = new Date(now.getFullYear() + 1, first.getMonth(), first.getDate());
+      }
+      anniversaryDaysLeft = Math.max(0, Math.round((next - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000));
+    }
+
+    // 4) Überstunden: aktuelle KW-Stunden gegen anteiliges Soll (Ziel × Tage-bisher), Bonus-Schwelle Ziel×7+7
+    const fastsThisWeek = fastingHistory.filter(e => e.type === 'fast' && new Date(e.end) >= weekStart && new Date(e.end) <= now);
+    const hoursThisWeek = fastsThisWeek.reduce((s, e) => s + e.duration / 3600000, 0);
+    const daysElapsed = Math.min(7, fastsThisWeek.length); // getrackte Fastentage dieser Woche
+    const soFarTarget = targetHours * Math.max(1, daysElapsed);
+    const overtimeDelta = hoursThisWeek - soFarTarget; // +/- Stunden gegen bisheriges Soll
+    const overtimeThreshold = targetHours * 7 + 7;
+    const overtimeReached = fastsThisWeek.length >= 6 && hoursThisWeek >= overtimeThreshold;
+
+    // 5) Perfekte Woche: erfolgreiche Tage der KW, ohne Joker/Gnadenfrist
+    const successDaysThisWeek = fastsThisWeek.filter(e => e.targetReached).length;
+    const jokersThisWeek = fastingHistory.filter(e => e.type === 'joker' && new Date(e.start) >= weekStart).length;
+    const graceThisWeek = lastGraceDate && new Date(lastGraceDate) >= weekStart;
+    const perfectPossible = jokersThisWeek === 0 && !graceThisWeek;
+
+    // 6) Rekord: aktueller PR
+    const prMs = longestFastMs;
+
+    return {
+      base: { done: baseDone, left: baseLeft, pct: baseDone / 7 },
+      streak: { done: streakDone, left: streakLeft, pct: streakDone / 28 },
+      anniversary: { daysLeft: anniversaryDaysLeft, pct: anniversaryDaysLeft !== null ? (365 - anniversaryDaysLeft) / 365 : 0 },
+      overtime: { delta: overtimeDelta, reached: overtimeReached, hoursThisWeek, threshold: overtimeThreshold, pct: Math.max(0, Math.min(1, hoursThisWeek / overtimeThreshold)) },
+      perfect: { done: successDaysThisWeek, possible: perfectPossible, pct: successDaysThisWeek / 7 },
+      record: { prMs },
+    };
   };
 
   // --- STATS ---
@@ -3124,14 +3179,18 @@ export default function App() {
               {collapsed.weekProgress ? <ChevronDown size={18} color="#64748B" /> : <ChevronUp size={18} color="#64748B" />}
             </TouchableOpacity>
             {!collapsed.weekProgress && (
-              <View style={styles.collapsibleCard}>
+              <TouchableOpacity style={styles.collapsibleCard} activeOpacity={0.7} onPress={() => setShowBonusModal(true)}>
                 <View style={styles.progressBarBg}><View style={[styles.progressBarFill, { width: `${(fastedDaysInCycle / 7) * 100}%` }]} /></View>
                 <Text style={styles.jokerStatusText}>{t("jokerProgressLabel", { count: fastedDaysInCycle })}</Text>
                 {streak > 0
                   ? <Text style={{ color: '#64748B', fontSize: 10, marginTop: 5 }}>{daysUntilJoker === 1 ? t("historyDaysToJokerSingle") : t("historyDaysToJoker", { days: daysUntilJoker })}</Text>
                   : <Text style={{ color: '#64748B', fontSize: 10, marginTop: 5 }}>{t("historyStartToEarn")}</Text>
                 }
-              </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 8, gap: 4 }}>
+                  <Info size={12} color="#D946EF" />
+                  <Text style={{ color: '#D946EF', fontSize: 11, fontWeight: '600' }}>{t("bonusInfoHint")}</Text>
+                </View>
+              </TouchableOpacity>
             )}
 
             <View style={styles.sectionDivider} />
@@ -3365,13 +3424,84 @@ export default function App() {
               {importedJokers > 0 && importedJokersDate && (
                 <View style={{ backgroundColor: 'rgba(192,132,252,0.1)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
                   <Text style={{ color: '#D946EF', fontSize: 12, lineHeight: 18 }}>
-                    Importierter Altbestand: {getImportJokersRemaining(importedJokers, importedJokersDate, importedJokersSpent)} von ursprünglich {importedJokers} Jokern{'\n'}
-                    Dieser Altbestand verfällt restlos am: {new Date(new Date(importedJokersDate).getTime() + 365 * 86400000).toLocaleDateString('de-DE')}
+                    {t("jokerImportLegacy", { remaining: getImportJokersRemaining(importedJokers, importedJokersDate, importedJokersSpent), orig: importedJokers, date: new Date(new Date(importedJokersDate).getTime() + 365 * 86400000).toLocaleDateString(currentLang === 'de' ? 'de-DE' : 'en-US') })}
                   </Text>
                 </View>
               )}
             </ScrollView>
             <TouchableOpacity onPress={() => setShowJokerInfoModal(false)} style={[styles.modalBtnSave, { marginTop: 16, flex: undefined, width: '100%' }]}>
+              <Text style={styles.btnText}>{t("understood")}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* BONUS OVERVIEW MODAL */}
+      <Modal visible={showBonusModal} transparent animationType="fade" onRequestClose={() => setShowBonusModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { maxHeight: '85%' }]}>
+            <Text style={styles.modalTitle}>{t("bonusModalTitle")}</Text>
+            <Text style={{ color: '#94A3B8', fontSize: 13, marginBottom: 16, textAlign: 'center' }}>{t("bonusModalSubtitle")}</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {(() => {
+                const bp = getBonusProgress();
+                const Bar = ({ pct, color }) => (
+                  <View style={{ height: 6, backgroundColor: '#334155', borderRadius: 3, marginTop: 6 }}>
+                    <View style={{ height: 6, borderRadius: 3, backgroundColor: color, width: `${Math.max(0, Math.min(100, pct * 100))}%` }} />
+                  </View>
+                );
+                const Row = ({ color, head, children, pct }) => (
+                  <View style={{ backgroundColor: 'rgba(148,163,184,0.06)', borderRadius: 12, padding: 12, marginBottom: 10, borderLeftWidth: 3, borderLeftColor: color }}>
+                    <Text style={{ color, fontWeight: 'bold', fontSize: 14, marginBottom: 2 }}>{head}</Text>
+                    {children}
+                    {pct !== undefined && <Bar pct={pct} color={color} />}
+                  </View>
+                );
+                return (
+                  <>
+                    {/* Basis */}
+                    <Row color="#D946EF" head={t("bonusBaseHead")} pct={bp.base.pct}>
+                      <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 18 }}>{t("bonusBaseText", { left: bp.base.left })}</Text>
+                    </Row>
+                    {/* Durchhalten */}
+                    <Row color="#FF6D00" head={t("bonusStreakHead")} pct={bp.streak.pct}>
+                      <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 18 }}>{t("bonusStreakText", { done: bp.streak.done, left: bp.streak.left })}</Text>
+                    </Row>
+                    {/* Überstunden */}
+                    <Row color="#00E5FF" head={t("bonusOvertimeHead")} pct={bp.overtime.pct}>
+                      <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 18 }}>
+                        {bp.overtime.reached
+                          ? t("bonusOvertimeReached")
+                          : bp.overtime.delta >= 0
+                            ? t("bonusOvertimeTextPlus", { delta: bp.overtime.delta.toFixed(1) })
+                            : t("bonusOvertimeTextMinus", { delta: Math.abs(bp.overtime.delta).toFixed(1) })}
+                      </Text>
+                    </Row>
+                    {/* Perfekte Woche */}
+                    <Row color="#00E676" head={t("bonusPerfectHead")} pct={bp.perfect.pct}>
+                      <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 18 }}>
+                        {bp.perfect.possible ? t("bonusPerfectText", { done: bp.perfect.done }) : t("bonusPerfectBroken")}
+                      </Text>
+                    </Row>
+                    {/* Rekord */}
+                    <Row color="#FBBF24" head={t("bonusRecordHead")}>
+                      <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 18 }}>
+                        {bp.record.prMs > 0 ? t("bonusRecordText", { pr: formatHoursMinutes(bp.record.prMs) }) : t("bonusRecordNone")}
+                      </Text>
+                    </Row>
+                    {/* Jahrestag */}
+                    <Row color="#F87171" head={t("bonusAnniversaryHead")} pct={bp.anniversary.daysLeft !== null ? bp.anniversary.pct : undefined}>
+                      <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 18 }}>
+                        {bp.anniversary.daysLeft === null ? t("bonusRecordNone")
+                          : bp.anniversary.daysLeft === 0 ? t("bonusAnniversaryToday")
+                          : t("bonusAnniversaryText", { days: bp.anniversary.daysLeft })}
+                      </Text>
+                    </Row>
+                  </>
+                );
+              })()}
+            </ScrollView>
+            <TouchableOpacity onPress={() => setShowBonusModal(false)} style={[styles.modalBtnSave, { marginTop: 16, flex: undefined, width: '100%' }]}>
               <Text style={styles.btnText}>{t("understood")}</Text>
             </TouchableOpacity>
           </View>
