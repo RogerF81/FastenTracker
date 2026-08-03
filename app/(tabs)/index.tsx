@@ -384,6 +384,33 @@ const performVacationSync = (p) => {
 // Verhindert, dass der Splash-Screen verschwindet, bevor wir bereit sind
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// Prüft, ob seit dem zuletzt vergebenen Jahrestag ein App-Jahrestag überschritten wurde
+// (deckt auch ab: App war über den Jahrestag geschlossen ODER Jahrestag fiel auf Urlaubstag).
+// Gibt das Jahr zurück, für das ein +10-Bonus fällig ist, sonst null.
+const checkMissedAnniversary = (history, lastAnniversaryYear) => {
+  const fasts = (history || []).filter(e => e.type === 'fast');
+  if (fasts.length === 0) return null;
+  const first = new Date([...fasts].sort((a, b) => new Date(a.start) - new Date(b.start))[0].start);
+  const now = new Date();
+  const isLeapYear = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const isLeapDayOrigin = first.getMonth() === 1 && first.getDate() === 29;
+
+  // Jahrestag dieses Jahres bestimmen
+  let annivMonth = first.getMonth();
+  let annivDay = first.getDate();
+  if (isLeapDayOrigin && !isLeapYear(now.getFullYear())) { annivMonth = 2; annivDay = 1; }
+  const anniversaryThisYear = new Date(now.getFullYear(), annivMonth, annivDay);
+
+  // Fällig, wenn: Jahrestag dieses Jahres erreicht/überschritten, Jahr > Erststart-Jahr,
+  // und noch nicht für dieses Jahr vergeben.
+  if (now >= anniversaryThisYear &&
+      now.getFullYear() > first.getFullYear() &&
+      lastAnniversaryYear !== now.getFullYear()) {
+    return now.getFullYear();
+  }
+  return null;
+};
+
 export default function App() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -422,6 +449,7 @@ export default function App() {
   const [lastGraceDate, setLastGraceDate] = useState(null);
   const [pendingJokerDate, setPendingJokerDate] = useState(null);
   const [lastBonusWeek, setLastBonusWeek] = useState(null); // Marker für zuletzt bewertete Kalenderwoche (Wochen-Boni)
+  const [lastAnniversaryYear, setLastAnniversaryYear] = useState(null); // Jahr des zuletzt vergebenen Jahrestags-Bonus
   const [showBonusModal, setShowBonusModal] = useState(false);
   // Joker batch system
   const [jokerBatches, setJokerBatches] = useState([]); // [{id, amount, earnedDate, windowDays}]
@@ -451,6 +479,7 @@ export default function App() {
   // Lock gegen doppeltes Einlösen eines pending Jokers innerhalb derselben Session
   // (Race zwischen loadData und Resume-Handler nach Cold-Start)
   const jokerRedeemLock = useRef(null);
+  const anniversaryLock = useRef(null); // Sofort-Lock gegen Doppelvergabe innerhalb einer Session
 
   // Modals
   const [showModal, setShowModal] = useState(false);
@@ -806,6 +835,8 @@ export default function App() {
   // --- PERSISTENCE ---
   const loadData = async () => {
     try {
+      // Auto-Export-Einstellungen außerhalb des Block-Scopes merken (werden unten noch gebraucht)
+      let autoExportCfg = null;
       const savedState = await AsyncStorage.getItem('fastingState_apk_v1');
       if (savedState) {
         let p = JSON.parse(savedState);
@@ -896,15 +927,37 @@ export default function App() {
         setAutoExportDay(p.autoExportDay !== undefined ? p.autoExportDay : 0);
         setAutoExportHour(p.autoExportHour !== undefined ? p.autoExportHour : 19);
         setAutoExportMinute(p.autoExportMinute !== undefined ? p.autoExportMinute : 0);
+        if (p.autoExportEnabled) {
+          autoExportCfg = {
+            day: p.autoExportDay ?? 0,
+            hour: p.autoExportHour ?? 19,
+            minute: p.autoExportMinute ?? 0,
+          };
+        }
         setNotifyExact(p.notifyExact !== undefined ? p.notifyExact : true);
         setMigrationDone(p.migrationDone || false);
         setLastGraceDate(p.lastGraceDate || null);
         setLastBonusWeek(p.lastBonusWeek || null);
+        setLastAnniversaryYear(p.lastAnniversaryYear || null);
 
         // --- Vorgemerkten Joker auflösen (heute / abgelaufen / behalten) ---
         const resolution = resolvePendingJoker(p);
         applyPendingJokerResolution(resolution);
         if (resolution.action === 'redeem') return;
+
+        // --- Verpassten Jahrestags-Bonus nachtragen (App geschlossen / Urlaubstag) ---
+        const missedYear = checkMissedAnniversary(p.history, p.lastAnniversaryYear || null);
+        if (missedYear && anniversaryLock.current !== missedYear) {
+          anniversaryLock.current = missedYear;
+          const windowDays = getExpiryWindowDays(p.streak || 0);
+          const annivBatch = { id: nextId(), amount: 10, earnedDate: getLocalYYYYMMDD(new Date()), windowDays };
+          const mergedBatches = [...(p.jokerBatches || []), annivBatch];
+          setJokerBatches(mergedBatches);
+          setLastAnniversaryYear(missedYear);
+          setJokers(calcTotalJokers(mergedBatches, p.importedJokers || 0, p.importedJokersDate || null, p.importedJokersSpent || 0, p.streak || 0));
+          const yrs = missedYear - new Date([...(p.history || [])].filter(e => e.type === 'fast').sort((a, b) => new Date(a.start) - new Date(b.start))[0].start).getFullYear();
+          setTimeout(() => Alert.alert(t("annualBonusTitle"), t("annualBonusMsg", { years: yrs, yearWord: yrs > 1 ? t("yearPlural") : t("yearSingular") })), 900);
+        }
       } else {
         // First launch – show onboarding, then migration
         setTimeout(() => setShowOnboardingModal(true), 800);
@@ -913,11 +966,8 @@ export default function App() {
       const savedCollapsed = await AsyncStorage.getItem('collapsedSections');
       if (savedCollapsed) setCollapsed(JSON.parse(savedCollapsed));
       // Reschedule auto-export in case notifications were cleared (e.g. reinstall)
-      if (p?.autoExportEnabled) {
-        const day = p.autoExportDay ?? 0;
-        const hour = p.autoExportHour ?? 19;
-        const minute = p.autoExportMinute ?? 0;
-        scheduleAutoExport(true, day, hour, minute);
+      if (autoExportCfg) {
+        scheduleAutoExport(true, autoExportCfg.day, autoExportCfg.hour, autoExportCfg.minute);
       }
     } catch (e) { console.error(e); }
     finally { setIsLoaded(true); }
@@ -936,7 +986,7 @@ export default function App() {
         vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
         windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
         autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, ...overrides
+        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, ...overrides
       }));
     } catch (e) {}
   };
@@ -949,7 +999,7 @@ export default function App() {
     vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
     windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
     autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, isLoaded]);
+    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, isLoaded]);
 
   // Fasting timer tick
   useEffect(() => {
@@ -1398,9 +1448,9 @@ export default function App() {
     const baseDone = weeksClean % 7;
     const baseLeft = 7 - baseDone;
 
-    // 2) Durchhalte: +2 alle 28 gefastete Tage
-    const streakDone = weeksClean % 28;
-    const streakLeft = 28 - streakDone;
+    // 2) Durchhalte: +2 alle 90 gefastete Tage
+    const streakDone = weeksClean % 90;
+    const streakLeft = 90 - streakDone;
 
     // 3) Jahrestag: +10 am App-Jahrestag (erster Fasten-Eintrag)
     const firstFast = [...fastingHistory].filter(e => e.type === 'fast').sort((a, b) => new Date(a.start) - new Date(b.start))[0];
@@ -1414,14 +1464,20 @@ export default function App() {
       anniversaryDaysLeft = Math.max(0, Math.round((next - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000));
     }
 
-    // 4) Überstunden: aktuelle KW-Stunden gegen anteiliges Soll (Ziel × Tage-bisher), Bonus-Schwelle Ziel×7+7
+    // 4) Überstunden: Bonus verlangt Wochen-Schnitt ≥ Ziel+1h (bei ≥6 Fasten).
+    // Balken misst, wie nah der bisherige Wochen-SCHNITT an der Schwelle (Ziel+1) liegt.
     const fastsThisWeek = fastingHistory.filter(e => e.type === 'fast' && new Date(e.end) >= weekStart && new Date(e.end) <= now);
     const hoursThisWeek = fastsThisWeek.reduce((s, e) => s + e.duration / 3600000, 0);
-    const daysElapsed = Math.min(7, fastsThisWeek.length); // getrackte Fastentage dieser Woche
-    const soFarTarget = targetHours * Math.max(1, daysElapsed);
-    const overtimeDelta = hoursThisWeek - soFarTarget; // +/- Stunden gegen bisheriges Soll
-    const overtimeThreshold = targetHours * 7 + 7;
+    const avgThisWeek = fastsThisWeek.length > 0 ? hoursThisWeek / fastsThisWeek.length : 0;
+    const overtimeThresholdAvg = targetHours + 1; // Ø-Schwelle pro Tag
+    const overtimeDelta = avgThisWeek - targetHours; // wie viel über Ziel im Schnitt (für Text)
+    const overtimeThreshold = targetHours * 7 + 7; // Wochen-Summe (für reached-Prüfung)
     const overtimeReached = fastsThisWeek.length >= 6 && hoursThisWeek >= overtimeThreshold;
+    // Balken: kombiniert Schnitt-über-Ziel UND Fasten-Fortschritt (beide Bedingungen nötig).
+    // avgFactor: 0 bei Ziel, 1 bei Ziel+1. countFactor: Anteil der nötigen 6 Fasten.
+    const avgFactor = fastsThisWeek.length === 0 ? 0 : Math.max(0, Math.min(1, (avgThisWeek - targetHours) / 1));
+    const countFactor = Math.min(1, fastsThisWeek.length / 6);
+    const overtimePct = overtimeReached ? 1 : avgFactor * countFactor;
 
     // 5) Perfekte Woche: erfolgreiche Tage der KW, ohne Joker/Gnadenfrist
     const successDaysThisWeek = fastsThisWeek.filter(e => e.targetReached).length;
@@ -1434,10 +1490,10 @@ export default function App() {
 
     return {
       base: { done: baseDone, left: baseLeft, pct: baseDone / 7 },
-      streak: { done: streakDone, left: streakLeft, pct: streakDone / 28 },
+      streak: { done: streakDone, left: streakLeft, pct: streakDone / 90 },
       anniversary: { daysLeft: anniversaryDaysLeft, pct: anniversaryDaysLeft !== null ? (365 - anniversaryDaysLeft) / 365 : 0 },
-      overtime: { delta: overtimeDelta, reached: overtimeReached, hoursThisWeek, threshold: overtimeThreshold, pct: Math.max(0, Math.min(1, hoursThisWeek / overtimeThreshold)) },
-      perfect: { done: successDaysThisWeek, possible: perfectPossible, pct: successDaysThisWeek / 7 },
+      overtime: { delta: overtimeDelta, reached: overtimeReached, avgThisWeek, fastsCount: fastsThisWeek.length, pct: overtimePct },
+      perfect: { done: successDaysThisWeek, possible: perfectPossible, pct: perfectPossible ? successDaysThisWeek / 7 : 0 },
       record: { prMs },
     };
   };
@@ -2068,16 +2124,16 @@ export default function App() {
       const windowDays = getExpiryWindowDays(newStreak);
       const weekNum = newFastedWeeks / 7;
       newBatches.push({ id: nextId(), amount: 1, earnedDate: dateStr, windowDays });
-      let msg = t("jokerEarnedBase", { weeks: weekNum });
-
-      // Durchhalte-Bonus: alle 4 Wochen (28 gefastete Tage) +2
-      if (newFastedWeeks % 28 === 0) {
-        newBatches.push({ id: nextId(), amount: 2, earnedDate: dateStr, windowDays });
-        msg += t("jokerEarned4Week");
-      }
-
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      Alert.alert(t("jokerEarnedTitle"), msg);
+      Alert.alert(t("jokerEarnedTitle"), t("jokerEarnedBase", { weeks: weekNum }));
+    }
+
+    // Durchhalte-Bonus: +2 alle 90 gefastete Tage (echter Meilenstein, unabhängig vom Wochen-Reward)
+    if (!fromVacation && newFastedWeeks > 0 && newFastedWeeks % 90 === 0) {
+      const windowDays = getExpiryWindowDays(newStreak);
+      newBatches.push({ id: nextId(), amount: 2, earnedDate: dateStr, windowDays });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      Alert.alert(t("jokerEarnedTitle"), t("jokerPersistence90", { days: newFastedWeeks }));
     }
 
     // Yearly bonus: on anniversary of first fasting entry
@@ -2085,13 +2141,23 @@ export default function App() {
     if (firstFast) {
       const first = new Date(firstFast.start);
       const today = new Date(dateStr);
-      const isAnniversary = today.getMonth() === first.getMonth() &&
-        today.getDate() === first.getDate() &&
+      // Schaltjahr-Sonderfall: Erststart am 29.02. → in Nicht-Schaltjahren am 01.03. feiern
+      const isLeapDayOrigin = first.getMonth() === 1 && first.getDate() === 29;
+      const isLeapYear = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+      let annivMonth = first.getMonth();
+      let annivDay = first.getDate();
+      if (isLeapDayOrigin && !isLeapYear(today.getFullYear())) { annivMonth = 2; annivDay = 1; }
+      const isAnniversary = today.getMonth() === annivMonth &&
+        today.getDate() === annivDay &&
         today.getFullYear() > first.getFullYear();
-      if (isAnniversary) {
+      // Dedup: nur einmal pro Jahr (Marker = Jahr des zuletzt vergebenen Jahrestags)
+      const alreadyAwarded = lastAnniversaryYear === today.getFullYear() || anniversaryLock.current === today.getFullYear();
+      if (isAnniversary && !alreadyAwarded) {
+        anniversaryLock.current = today.getFullYear();
         const years = today.getFullYear() - first.getFullYear();
         const windowDays = getExpiryWindowDays(newStreak);
         newBatches.push({ id: nextId(), amount: 10, earnedDate: dateStr, windowDays });
+        setLastAnniversaryYear(today.getFullYear());
         Alert.alert(t("annualBonusTitle"), t("annualBonusMsg", { years, yearWord: years > 1 ? t("yearPlural") : t("yearSingular") }));
       }
     }
@@ -2978,7 +3044,7 @@ export default function App() {
                       {stats.monthlyTrend.map((m, i) => {
                         const isLast = i === stats.monthlyTrend.length - 1;
                         const prev = i > 0 ? stats.monthlyTrend[i - 1] : null;
-                        const arrow = prev?.rate !== null && m.rate !== null
+                        const arrow = prev && prev.rate !== null && m.rate !== null
                           ? m.rate > prev.rate ? '↑' : m.rate < prev.rate ? '↓' : '→' : '';
                         const arrowCol = arrow === '↑' ? '#69F0AE' : arrow === '↓' ? '#FF5252' : '#64748B';
                         const barH = m.rate !== null ? Math.max(4, (m.rate / 100) * 44) : 4;
