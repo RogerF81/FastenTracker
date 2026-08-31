@@ -277,8 +277,18 @@ const calcTotalJokers = (batches, origImport, importDate, spentImport, currentSt
   calcEarnedActive(batches, Date.now(), currentStreak) + calcImportRemaining(origImport, importDate, spentImport);
 
 // Pure deduction: returns new state, does NOT mutate. Oldest active batch first, then import pool.
-const deductOneJokerPure = (batches, importSpent, currentStreak = 0) => {
+// Pure deduction: returns new state, does NOT mutate.
+// REIHENFOLGE: zuerst den zerfallenden IMPORT-Pool ausgeben (use-it-or-lose-it),
+// danach den ältesten aktiven verdienten Batch. Sonst würden verdiente Joker
+// sofort wieder verbraucht und könnten sich nie ansammeln.
+const deductOneJokerPure = (batches, importSpent, currentStreak = 0, importOrig = 0, importDate = null) => {
   const nowMs = Date.now();
+  // 1) Import-Pool zuerst (nur wenn nach Zerfall real noch etwas übrig ist)
+  const importRemaining = calcImportRemaining(importOrig, importDate, importSpent);
+  if (importRemaining > 0) {
+    return { batches, importSpent: (importSpent || 0) + 1, from: 'import' };
+  }
+  // 2) Import leer → ältesten aktiven verdienten Batch belasten
   const activeSorted = (batches || [])
     .filter(b => isBatchActive(b, nowMs, currentStreak))
     .sort((a, b) => new Date(a.earnedDate).getTime() - new Date(b.earnedDate).getTime());
@@ -287,9 +297,10 @@ const deductOneJokerPure = (batches, importSpent, currentStreak = 0) => {
     const newBatches = batches
       .map(b => b.id === targetId ? { ...b, amount: b.amount - 1 } : b)
       .filter(b => b.amount > 0);
-    return { batches: newBatches, importSpent };
+    return { batches: newBatches, importSpent, from: 'earned' };
   }
-  return { batches, importSpent: (importSpent || 0) + 1 };
+  // 3) Nichts vorhanden → unverändert
+  return { batches, importSpent, from: 'none' };
 };
 
 // Pure expiry: drops expired batches (uses dynamic effective window)
@@ -450,6 +461,7 @@ export default function App() {
   const [pendingJokerDate, setPendingJokerDate] = useState(null);
   const [lastBonusWeek, setLastBonusWeek] = useState(null); // Marker für zuletzt bewertete Kalenderwoche (Wochen-Boni)
   const [lastAnniversaryYear, setLastAnniversaryYear] = useState(null); // Jahr des zuletzt vergebenen Jahrestags-Bonus
+  const [jokerLog, setJokerLog] = useState([]); // Ereignis-Protokoll: {id, date, delta, reason}
   const [showBonusModal, setShowBonusModal] = useState(false);
   // Joker batch system
   const [jokerBatches, setJokerBatches] = useState([]); // [{id, amount, earnedDate, windowDays}]
@@ -463,6 +475,7 @@ export default function App() {
     statsAdvanced: true,
     fastenstatistik: false,
     weekProgress: false,
+    jokerLog: true,
     history: false,
   });
 
@@ -939,6 +952,7 @@ export default function App() {
         setLastGraceDate(p.lastGraceDate || null);
         setLastBonusWeek(p.lastBonusWeek || null);
         setLastAnniversaryYear(p.lastAnniversaryYear || null);
+        setJokerLog(Array.isArray(p.jokerLog) ? p.jokerLog : []);
 
         // --- Vorgemerkten Joker auflösen (heute / abgelaufen / behalten) ---
         const resolution = resolvePendingJoker(p);
@@ -950,9 +964,10 @@ export default function App() {
         if (missedYear && anniversaryLock.current !== missedYear) {
           anniversaryLock.current = missedYear;
           const windowDays = getExpiryWindowDays(p.streak || 0);
-          const annivBatch = { id: nextId(), amount: 10, earnedDate: getLocalYYYYMMDD(new Date()), windowDays };
+          const annivBatch = { id: nextId(), amount: 10, earnedDate: getLocalYYYYMMDD(new Date()), windowDays, reason: 'anniversary' };
           const mergedBatches = [...(p.jokerBatches || []), annivBatch];
           setJokerBatches(mergedBatches);
+          appendJokerLog({ delta: 10, reason: 'anniversary' });
           setLastAnniversaryYear(missedYear);
           setJokers(calcTotalJokers(mergedBatches, p.importedJokers || 0, p.importedJokersDate || null, p.importedJokersSpent || 0, p.streak || 0));
           const yrs = missedYear - new Date([...(p.history || [])].filter(e => e.type === 'fast').sort((a, b) => new Date(a.start) - new Date(b.start))[0].start).getFullYear();
@@ -986,7 +1001,7 @@ export default function App() {
         vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
         windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
         autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, ...overrides
+        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, jokerLog, ...overrides
       }));
     } catch (e) {}
   };
@@ -999,7 +1014,7 @@ export default function App() {
     vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
     windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
     autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, isLoaded]);
+    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, jokerLog, isLoaded]);
 
   // Fasting timer tick
   useEffect(() => {
@@ -1081,8 +1096,8 @@ export default function App() {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         checkStreakOnResume();
-        // Recompute jokers (expiry + import decay)
-        applyJokerExpiry(jokerBatches, importedJokers, importedJokersDate, importedJokersSpent);
+        // Recompute jokers (expiry + import decay) — über Ref, damit stets aktuelle Batches genutzt werden
+        applyJokerExpiryRef.current?.();
       }
     });
 
@@ -1092,6 +1107,13 @@ export default function App() {
   }, [isLoaded]);
 
   // --- JOKER EXPIRY: recompute on load and daily ---
+  // Ref hält stets die aktuellste Version (verhindert veraltete Closures im AppState-Listener)
+  const applyJokerExpiryRef = useRef(null);
+  useEffect(() => {
+    applyJokerExpiryRef.current = () =>
+      applyJokerExpiry(jokerBatches, importedJokers, importedJokersDate, importedJokersSpent);
+  });
+
   useEffect(() => {
     if (!isLoaded) return;
     applyJokerExpiry(jokerBatches, importedJokers, importedJokersDate, importedJokersSpent);
@@ -1197,13 +1219,28 @@ export default function App() {
 
   // Deduct one joker (pure) and write the result to state. Returns the new values.
   const deductOneJokerFromBatches = (currentBatches, currentImportSpent) => {
-    const result = deductOneJokerPure(currentBatches, currentImportSpent, streak);
+    const result = deductOneJokerPure(currentBatches, currentImportSpent, streak, importedJokers, importedJokersDate);
+    appendJokerLog({ delta: -1, reason: result.from === 'import' ? 'spentImport' : 'spent' });
     setJokerBatches(result.batches);
     if (result.importSpent !== currentImportSpent) setImportedJokersSpent(result.importSpent);
     return result;
   };
 
   // Apply expiry: drop expired batches and recompute total
+  // Fügt Einträge ins Joker-Ereignis-Protokoll ein (neueste zuerst, max. 500 Einträge).
+  // delta > 0 = verdient, delta < 0 = verbraucht/verfallen.
+  const appendJokerLog = (entries) => {
+    const list = Array.isArray(entries) ? entries : [entries];
+    if (list.length === 0) return;
+    const stamped = list.map((e, i) => ({
+      id: `${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+      date: e.date || new Date().toISOString(),
+      delta: e.delta,
+      reason: e.reason,
+    }));
+    setJokerLog(prev => [...stamped, ...(prev || [])].slice(0, 500));
+  };
+
   const applyJokerExpiry = (batches, origImport, importDate, spentImport) => {
     const activeBatches = expireBatchesPure(batches, streak);
     const expiredCount = (batches || []).reduce((sum, b) => sum + b.amount, 0)
@@ -1212,9 +1249,10 @@ export default function App() {
     setJokerBatches(activeBatches);
     setJokers(newTotal);
     if (expiredCount > 0) {
+      appendJokerLog({ delta: -expiredCount, reason: 'expired' });
       setTimeout(() => Alert.alert(
-        "Joker abgelaufen ⌛",
-        `${expiredCount} ${expiredCount === 1 ? 'Joker ist' : 'Joker sind'} abgelaufen. Aktueller Bestand: ${newTotal}.`
+        t("alertJokerExpiredTitle"),
+        t("alertJokerExpiredMsg", { count: expiredCount, total: newTotal })
       ), 500);
     }
     return { batches: activeBatches, total: newTotal };
@@ -1232,8 +1270,8 @@ export default function App() {
       const newStreak = currentStreak > 0 ? currentStreak + 1 : 1;
       const rawBatches = p.jokerBatches || [];
       const rawImportSpent = p.importedJokersSpent || 0;
-      const { batches: newBatches, importSpent: newImportSpent } =
-        deductOneJokerPure(rawBatches, rawImportSpent, currentStreak);
+      const { batches: newBatches, importSpent: newImportSpent, from: dedFrom } =
+        deductOneJokerPure(rawBatches, rawImportSpent, currentStreak, p.importedJokers || 0, p.importedJokersDate || null);
       const newTotal = calcTotalJokers(
         newBatches, p.importedJokers || 0, p.importedJokersDate || null, newImportSpent, newStreak
       );
@@ -1250,7 +1288,8 @@ export default function App() {
         targetHours: p.targetHours || 15,
         useFixedWindow: p.useFixedWindow !== undefined ? p.useFixedWindow : true,
         windowEnd: p.windowEnd || null,
-        history: p.history || []
+        history: p.history || [],
+        dedFrom
       };
     }
     if (pending < today) return { action: 'expire' };
@@ -1277,29 +1316,15 @@ export default function App() {
       jokerRedeemLock.current = resolution.today;
 
       const r = resolution;
+      // Log-Eintrag für den Einsatz vorbereiten (wird unten MIT in den Storage-Write gegeben)
+      const spendLogEntry = {
+        id: `${Date.now().toString(36)}-pj-${Math.random().toString(36).slice(2, 6)}`,
+        date: new Date().toISOString(),
+        delta: -1,
+        reason: r.dedFrom === 'import' ? 'spentImport' : 'spent',
+      };
+      setJokerLog(prev => [spendLogEntry, ...(prev || [])].slice(0, 500));
 
-      // Storage-Idempotenz: ALLE relevanten Felder sofort in Storage schreiben.
-      AsyncStorage.getItem('fastingState_apk_v1').then(raw => {
-        if (!raw) return;
-        try {
-          const parsed = JSON.parse(raw);
-          parsed.pendingJokerDate = null;
-          parsed.streak = r.newStreak;
-          parsed.lastSuccessDate = r.today;
-          parsed.jokerBatches = r.newBatches;
-          parsed.importedJokersSpent = r.newImportSpent;
-          const hist = parsed.history || [];
-          const alreadyHas = hist.some(e => e.type === 'joker' &&
-            new Date(e.start).toLocaleDateString('sv-SE') === r.today);
-          if (!alreadyHas) {
-            const now = new Date().toISOString();
-            hist.unshift({ id: nextId(), start: now, end: now, duration: 0, targetReached: true, type: 'joker' });
-            parsed.history = hist;
-          }
-          if (r.newStreak > (parsed.longestStreak || 0)) parsed.longestStreak = r.newStreak;
-          return AsyncStorage.setItem('fastingState_apk_v1', JSON.stringify(parsed));
-        } catch {}
-      }).catch(() => {});
       setStreak(r.newStreak);
       setLongestStreak(prev => Math.max(prev, r.newStreak));
       setLastSuccessDate(r.today);
@@ -1406,9 +1431,46 @@ export default function App() {
           duration: 0, targetReached: true, type: 'joker'
         }, ...prev];
       });
+
+      // Storage-Idempotenz: ALLE relevanten Felder sofort schreiben — inklusive
+      // Essenszeit und Joker-Log, sonst überschreibt dieser Write später
+      // das reguläre persistState und der Einsatz/Timer geht verloren.
+      AsyncStorage.getItem('fastingState_apk_v1').then(raw => {
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          parsed.pendingJokerDate = null;
+          parsed.streak = r.newStreak;
+          parsed.lastSuccessDate = r.today;
+          parsed.jokerBatches = r.newBatches;
+          parsed.importedJokersSpent = r.newImportSpent;
+          parsed.jokers = r.newTotal;
+          // Fasten beendet, Essenszeit gemäß berechnetem Zustand
+          parsed.isFasting = false;
+          parsed.startTime = null;
+          parsed.isEating = shouldEat;
+          parsed.eatingStartTime = shouldEat ? finalEatingStart.toISOString() : null;
+          // Joker-Log mit dem Einsatz-Eintrag
+          const prevLog = Array.isArray(parsed.jokerLog) ? parsed.jokerLog : [];
+          if (!prevLog.some(e => e.id === spendLogEntry.id)) {
+            parsed.jokerLog = [spendLogEntry, ...prevLog].slice(0, 500);
+          }
+          const hist = parsed.history || [];
+          const alreadyHas = hist.some(e => e.type === 'joker' &&
+            new Date(e.start).toLocaleDateString('sv-SE') === r.today);
+          if (!alreadyHas) {
+            const now2 = new Date().toISOString();
+            hist.unshift({ id: nextId(), start: now2, end: now2, duration: 0, targetReached: true, type: 'joker' });
+            parsed.history = hist;
+          }
+          if (r.newStreak > (parsed.longestStreak || 0)) parsed.longestStreak = r.newStreak;
+          return AsyncStorage.setItem('fastingState_apk_v1', JSON.stringify(parsed));
+        } catch {}
+      }).catch(() => {});
+
       setTimeout(() => Alert.alert(
         t("alertJokerRedeemedTitle"),
-        `Dein vorgemerkter Joker wurde automatisch für heute eingesetzt. Serie gerettet! (${r.newStreak} Tage)`
+        t("alertJokerUsedStreak", { streak: r.newStreak })
       ), 800);
       return true;
     }
@@ -1471,7 +1533,7 @@ export default function App() {
     const avgThisWeek = fastsThisWeek.length > 0 ? hoursThisWeek / fastsThisWeek.length : 0;
     const overtimeThresholdAvg = targetHours + 1; // Ø-Schwelle pro Tag
     const overtimeDelta = avgThisWeek - targetHours; // wie viel über Ziel im Schnitt (für Text)
-    const overtimeThreshold = targetHours * 7 + 7; // Wochen-Summe (für reached-Prüfung)
+    const overtimeThreshold = fastsThisWeek.length * (targetHours + 1); // skaliert mit Anzahl Fasten
     const overtimeReached = fastsThisWeek.length >= 6 && hoursThisWeek >= overtimeThreshold;
     // Balken: kombiniert Schnitt-über-Ziel UND Fasten-Fortschritt (beide Bedingungen nötig).
     // avgFactor: 0 bei Ziel, 1 bei Ziel+1. countFactor: Anteil der nötigen 6 Fasten.
@@ -1834,8 +1896,9 @@ export default function App() {
   // Nutzt funktionale Setter, um stale state zu vermeiden.
   const redeemJokerForCurrentEnd = (end, durationMs) => {
     // 1) Joker pure abziehen, Total mit den NEUEN Werten berechnen
-    const { batches: nb, importSpent: ni } = deductOneJokerPure(jokerBatches, importedJokersSpent, streak);
+    const { batches: nb, importSpent: ni, from: dedFrom } = deductOneJokerPure(jokerBatches, importedJokersSpent, streak, importedJokers, importedJokersDate);
     const newTotalAfterDeduct = calcTotalJokers(nb, importedJokers, importedJokersDate, ni, streak);
+    appendJokerLog({ delta: -1, reason: dedFrom === 'import' ? 'spentImport' : 'spent' });
     setJokerBatches(nb);
     setImportedJokersSpent(ni);
 
@@ -1956,7 +2019,7 @@ export default function App() {
         const beatRecord = durationMs > longestFastMs && longestFastMs > 0;
         if (durationMs > longestFastMs) { newLongestFastMs = durationMs; setLongestFastMs(durationMs); }
         if (beatRecord) {
-          extraBonusBatches.push({ id: nextId(), amount: 1, earnedDate: getLocalYYYYMMDD(new Date(end)), windowDays: getExpiryWindowDays(newStreak) });
+          extraBonusBatches.push({ id: nextId(), amount: 1, earnedDate: getLocalYYYYMMDD(new Date(end)), windowDays: getExpiryWindowDays(newStreak), reason: 'record' });
           bonusReasons.push(t("bonusRecord", { duration: formatHoursMinutes(durationMs) }));
         }
 
@@ -1978,6 +2041,7 @@ export default function App() {
 
         // Extra-Boni NACH incrementStreak funktional mergen (verhindert Überschreiben durch parallele setJokerBatches)
         if (extraBonusBatches.length > 0) {
+          appendJokerLog(extraBonusBatches.map(b => ({ delta: b.amount, reason: b.reason })));
           setJokerBatches(prev => {
             const merged = [...prev, ...extraBonusBatches];
             setJokers(calcTotalJokers(merged, importedJokers, importedJokersDate, importedJokersSpent, newStreak));
@@ -2001,6 +2065,44 @@ export default function App() {
       // Edit-Pfad: Streak komplett aus History neu berechnen (Punkt 9).
       // Verhindert künstliches Halten des Streaks durch nachträgliche Kürzung erfolgreicher Einträge.
       recomputeStreakFromHistory(newHistory);
+      // Laufende Timer live nachziehen, falls der Edit sie betrifft
+      syncRunningTimersWithHistory(newHistory, newEntry);
+    }
+  };
+
+  // --- LAUFENDE TIMER MIT HISTORY-EDIT SYNCHRONISIEREN ---
+  // Wenn ein bearbeiteter Eintrag den aktuell laufenden Zustand betrifft
+  // (laufendes Fasten oder laufende Essenszeit), werden die Timer sofort angepasst.
+  const syncRunningTimersWithHistory = (history, editedEntry) => {
+    const now = new Date();
+    const editStart = new Date(editedEntry.start);
+    const editEnd = new Date(editedEntry.end);
+
+    // Fall A: Laufendes Fasten – der Eintrag überlappt den aktuellen Fastenbeginn
+    // (z.B. Start wurde korrigiert). Der Timer muss ab dem neuen Ende des Eintrags laufen.
+    if (isFasting && startTime) {
+      const curStart = new Date(startTime);
+      // Der bearbeitete Eintrag endet nach dem bisherigen Fastenstart → Fastenstart nachziehen
+      if (editEnd > curStart && editEnd <= now) {
+        setStartTime(editEnd);
+        setElapsed(now - editEnd);
+        return;
+      }
+    }
+
+    // Fall B: Laufende Essenszeit – Essensbeginn = Ende des letzten Fastens.
+    // Wenn genau dieser Eintrag bearbeitet wurde, Essensstart nachziehen.
+    if (isEating && eatingStartTime) {
+      const latestFast = [...history]
+        .filter(e => e.type === 'fast')
+        .sort((a, b) => new Date(b.end) - new Date(a.end))[0];
+      if (latestFast && latestFast.id === editedEntry.id) {
+        const newEatStart = new Date(latestFast.end);
+        if (newEatStart <= now) {
+          setEatingStartTime(newEatStart);
+          setEatingElapsed(now - newEatStart);
+        }
+      }
     }
   };
 
@@ -2095,10 +2197,12 @@ export default function App() {
     const windowDays = getExpiryWindowDays(streakForWindow);
     const dateStr = getLocalYYYYMMDD(prevMonday);
 
-    // Überstunden-Bonus: ≥6 Fasten UND Gesamtstunden ≥ Ziel×7+7 (Schnitt ≥1h über Ziel)
+    // Überstunden-Bonus: ≥6 Fasten UND Schnitt ≥ Ziel+1h
+    // Schwelle skaliert mit der tatsächlichen Anzahl der Fasten (vorher fix ×7 → mit 6 Fasten unerreichbar)
     const totalHrs = fastsInWeek.reduce((s, e) => s + e.duration / 3600000, 0);
-    if (fastsInWeek.length >= 6 && totalHrs >= targetHours * 7 + 7) {
-      batches.push({ id: nextId(), amount: 3, earnedDate: dateStr, windowDays });
+    const requiredHrs = fastsInWeek.length * (targetHours + 1);
+    if (fastsInWeek.length >= 6 && totalHrs >= requiredHrs) {
+      batches.push({ id: nextId(), amount: 3, earnedDate: dateStr, windowDays, reason: 'overtime' });
       reasons.push(t("bonusOvertime"));
     }
 
@@ -2106,7 +2210,7 @@ export default function App() {
     const successCount = fastsInWeek.filter(e => e.targetReached).length;
     const usedGrace = fastsInWeek.some(e => e.usedGrace);
     if (successCount >= 7 && !usedGrace && jokersInWeek.length === 0) {
-      batches.push({ id: nextId(), amount: 1, earnedDate: dateStr, windowDays });
+      batches.push({ id: nextId(), amount: 1, earnedDate: dateStr, windowDays, reason: 'perfect' });
       reasons.push(t("bonusPerfectWeek"));
     }
 
@@ -2123,7 +2227,8 @@ export default function App() {
     if (!fromVacation && newFastedWeeks > 0 && newFastedWeeks % 7 === 0) {
       const windowDays = getExpiryWindowDays(newStreak);
       const weekNum = newFastedWeeks / 7;
-      newBatches.push({ id: nextId(), amount: 1, earnedDate: dateStr, windowDays });
+      newBatches.push({ id: nextId(), amount: 1, earnedDate: dateStr, windowDays, reason: 'base' });
+      appendJokerLog({ delta: 1, reason: 'base' });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert(t("jokerEarnedTitle"), t("jokerEarnedBase", { weeks: weekNum }));
     }
@@ -2131,7 +2236,8 @@ export default function App() {
     // Durchhalte-Bonus: +2 alle 90 gefastete Tage (echter Meilenstein, unabhängig vom Wochen-Reward)
     if (!fromVacation && newFastedWeeks > 0 && newFastedWeeks % 90 === 0) {
       const windowDays = getExpiryWindowDays(newStreak);
-      newBatches.push({ id: nextId(), amount: 2, earnedDate: dateStr, windowDays });
+      newBatches.push({ id: nextId(), amount: 2, earnedDate: dateStr, windowDays, reason: 'persistence' });
+      appendJokerLog({ delta: 2, reason: 'persistence' });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       Alert.alert(t("jokerEarnedTitle"), t("jokerPersistence90", { days: newFastedWeeks }));
     }
@@ -2156,7 +2262,8 @@ export default function App() {
         anniversaryLock.current = today.getFullYear();
         const years = today.getFullYear() - first.getFullYear();
         const windowDays = getExpiryWindowDays(newStreak);
-        newBatches.push({ id: nextId(), amount: 10, earnedDate: dateStr, windowDays });
+        newBatches.push({ id: nextId(), amount: 10, earnedDate: dateStr, windowDays, reason: 'anniversary' });
+        appendJokerLog({ delta: 10, reason: 'anniversary' });
         setLastAnniversaryYear(today.getFullYear());
         Alert.alert(t("annualBonusTitle"), t("annualBonusMsg", { years, yearWord: years > 1 ? t("yearPlural") : t("yearSingular") }));
       }
@@ -2316,8 +2423,9 @@ export default function App() {
     setIsEating(false); setEatingStartTime(null); // Essenstimer wird durch Joker zurückgesetzt (kann manuell neu gestartet werden)
 
     const timestamp = getJokerTimestamp();
-    const { batches: nb, importSpent: ni } = deductOneJokerPure(jokerBatches, importedJokersSpent, streak);
+    const { batches: nb, importSpent: ni, from: dedFrom } = deductOneJokerPure(jokerBatches, importedJokersSpent, streak, importedJokers, importedJokersDate);
     const newTotalAfterDeduct = calcTotalJokers(nb, importedJokers, importedJokersDate, ni, streak);
+    appendJokerLog({ delta: -1, reason: dedFrom === 'import' ? 'spentImport' : 'spent' });
     setJokerBatches(nb);
     setImportedJokersSpent(ni);
     
@@ -2440,10 +2548,28 @@ export default function App() {
         const newHistory = fastingHistory.filter(x => x.id !== id);
         setFastingHistory(newHistory);
         recomputeStreakFromHistory(newHistory);
+        // Laufende Essenszeit nachziehen, falls der gelöschte Eintrag sie definiert hat
+        if (isEating && eatingStartTime && entry && entry.type === 'fast') {
+          const deletedEnd = new Date(entry.end).getTime();
+          if (Math.abs(deletedEnd - new Date(eatingStartTime).getTime()) < 60000) {
+            const latestFast = [...newHistory]
+              .filter(e => e.type === 'fast')
+              .sort((a, b) => new Date(b.end) - new Date(a.end))[0];
+            if (latestFast) {
+              const newEatStart = new Date(latestFast.end);
+              setEatingStartTime(newEatStart);
+              setEatingElapsed(Math.max(0, new Date() - newEatStart));
+            } else {
+              // Kein Fasten mehr in der History → Essenstimer beenden
+              setIsEating(false); setEatingStartTime(null); setEatingElapsed(0);
+            }
+          }
+        }
         if (isJoker) {
-          const refundBatch = { id: nextId(), amount: 1, earnedDate: getLocalYYYYMMDD(new Date()), windowDays: null };
+          const refundBatch = { id: nextId(), amount: 1, earnedDate: getLocalYYYYMMDD(new Date()), windowDays: null, reason: 'refund' };
           const newBatches = [...jokerBatches, refundBatch];
           setJokerBatches(newBatches);
+          appendJokerLog({ delta: 1, reason: 'refund' });
           setJokers(calcTotalJokers(newBatches, importedJokers, importedJokersDate, importedJokersSpent, streak));
         }
       }}
@@ -3258,6 +3384,92 @@ export default function App() {
                 </View>
               </TouchableOpacity>
             )}
+
+            <View style={styles.sectionDivider} />
+
+            {/* ── JOKER-VERLAUF ───────────────────────────── */}
+            <TouchableOpacity onPress={() => toggleSection('jokerLog')} style={styles.sectionHeader} activeOpacity={0.7}>
+              <View style={styles.row}><Ticket size={16} color="#D946EF" /><Text style={styles.sectionHeaderText}>{t("jokerLogTitle")}</Text></View>
+              {collapsed.jokerLog ? <ChevronDown size={18} color="#64748B" /> : <ChevronUp size={18} color="#64748B" />}
+            </TouchableOpacity>
+            {!collapsed.jokerLog && (() => {
+              const reasonLabel = (r) => {
+                switch (r) {
+                  case 'base': return t("jokerLogReasonBase");
+                  case 'persistence': return t("jokerLogReasonPersistence");
+                  case 'overtime': return t("jokerLogReasonOvertime");
+                  case 'perfect': return t("jokerLogReasonPerfect");
+                  case 'record': return t("jokerLogReasonRecord");
+                  case 'anniversary': return t("jokerLogReasonAnniversary");
+                  case 'refund': return t("jokerLogReasonRefund");
+                  case 'spent': return t("jokerLogReasonSpent");
+                  case 'spentImport': return t("jokerLogReasonSpentImport");
+                  case 'expired': return t("jokerLogReasonExpired");
+                  default: return t("jokerLogReasonUnknown");
+                }
+              };
+              // Ereignis-Protokoll (persistent, ab Einführung dieses Builds).
+              const logEvents = (jokerLog || []).map(e => ({
+                key: e.id,
+                date: new Date(e.date),
+                amount: e.delta,
+                label: reasonLabel(e.reason),
+                isEarn: e.delta > 0,
+              }));
+              // Grenze: ab wann das Protokoll Daten hat. Älteres wird aus vorhandenen Quellen rekonstruiert.
+              const logStart = logEvents.length > 0
+                ? new Date(Math.min(...logEvents.map(e => e.date.getTime())))
+                : new Date(8640000000000000);
+              // Rückwirkend: Joker-Einsätze aus der Fastenhistorie (vor Protokoll-Start)
+              const historicSpends = (fastingHistory || [])
+                .filter(e => e.type === 'joker' && new Date(e.start) < logStart)
+                .map(e => ({
+                  key: `h-${e.id}`,
+                  date: new Date(e.start),
+                  amount: -1,
+                  label: reasonLabel('spent'),
+                  isEarn: false,
+                }));
+              // Rückwirkend: noch vorhandene Batches, die vor Protokoll-Start verdient wurden
+              const historicEarns = (jokerBatches || [])
+                .filter(b => new Date(b.earnedDate) < logStart)
+                .map(b => ({
+                  key: `b-${b.id}`,
+                  date: new Date(b.earnedDate),
+                  amount: b.amount,
+                  label: reasonLabel(b.reason),
+                  isEarn: true,
+                }));
+              const events = [...logEvents, ...historicSpends, ...historicEarns]
+                .sort((a, b) => b.date - a.date)
+                .slice(0, 80);
+
+              if (events.length === 0) {
+                return (
+                  <View style={styles.collapsibleCard}>
+                    <Text style={{ color: '#64748B', fontSize: 12, textAlign: 'center' }}>{t("jokerLogEmpty")}</Text>
+                  </View>
+                );
+              }
+              return (
+                <View style={styles.collapsibleCard}>
+                  {events.map(ev => {
+                    const col = ev.isEarn ? '#00E676' : '#FF5252';
+                    return (
+                      <View key={ev.key} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(148,163,184,0.08)' }}>
+                        <Text style={{ color: col, fontWeight: 'bold', fontSize: 14, width: 34 }}>
+                          {ev.amount > 0 ? `+${ev.amount}` : `${ev.amount}`}
+                        </Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: '#CBD5E1', fontSize: 12 }}>{ev.label}</Text>
+                        </View>
+                        <Text style={{ color: '#64748B', fontSize: 11 }}>{formatDate(ev.date)}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              );
+            })()}
 
             <View style={styles.sectionDivider} />
 
