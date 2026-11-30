@@ -2,7 +2,7 @@
   "expo": {
     "name": "FastenTracker",
     "slug": "FastenTracker",
-    "version": "2.1.0",
+    "version": "3.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fastentracker",
@@ -20,7 +20,10 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "de.fasten.tracker.intermittent.fasting"
+      "package": "de.fasten.tracker.intermittent.fasting",
+      "permissions": [
+        "android.permission.health.WRITE_NUTRITION"
+      ]
     },
     "web": {
       "output": "static",
@@ -47,7 +50,18 @@
           "color": "#F97316"
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, TouchableOpacity, ScrollView, FlatList, TextInp
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle } from 'react-native-svg';
-import { Play, Square, Clock, History, Trash2, Flame, Ticket, Plus, Minus, Edit2, X, Save, Settings, Plane, Bell, Lock, Check, ChevronUp, ChevronDown, ShieldCheck, Activity, Zap, Info, TrendingUp, UtensilsCrossed, BarChart2 } from 'lucide-react-native';
+import { Play, Square, Clock, History, Trash2, Flame, Ticket, Plus, Minus, Edit2, X, Save, Settings, Plane, Bell, Lock, Check, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ShieldCheck, Activity, Zap, Info, TrendingUp, UtensilsCrossed, BarChart2 } from 'lucide-react-native';
 import { useFocusEffect, useNavigation } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
@@ -18,6 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Localization from 'expo-localization';
 import { I18n } from 'i18n-js';
 import i18n, { t, currentLang } from './translations';
+import { syncLastMeals } from '../../lib/healthConnectSync';
 
 // --- CONFIG ---
 Notifications.setNotificationHandler({
@@ -28,7 +29,7 @@ const isExpoGo = Constants.executionEnvironment === 'storeClient';
 const ANDROID_CHANNEL_ID = 'fasten-tracker-reminders';
 
 // --- DYNAMISCHE VERSIONIERUNG (Android Studio / Bare Workflow) ---
-let appVer = '2.1.0';
+let appVer = '3.0.0';
 let buildNum = '1';
 
 try {
@@ -41,7 +42,7 @@ try {
   const appBuildNative = typeof Application !== 'undefined' ? Application.nativeBuildVersion : null;
 
   // Bevorzuge DeviceInfo, dann Application, dann Constants
-  const rawAppVer = diVer || appVerNative || Constants?.nativeAppVersion || '2.1.0';
+  const rawAppVer = diVer || appVerNative || Constants?.nativeAppVersion || '3.0.0';
   const rawBuildNum = diBuild || appBuildNative || Constants?.nativeBuildVersion || '1';
 
   appVer = String(rawAppVer);
@@ -214,16 +215,16 @@ const DateTimePicker = ({ date, setDate, mode = 'datetime' }) => {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2 }}>
       {mode === 'datetime' && (<>
-        <WheelColumn values={days}   selected={pad(date.getDate())}          onChange={v => set('date', v)}  label="TAG"  />
+        <WheelColumn values={days}   selected={pad(date.getDate())}          onChange={v => set('date', v)}  label={t("wheelDay")}  />
         <Text style={{ color: '#64748B', fontSize: 18, marginBottom: 22, fontWeight: 'bold' }}>.</Text>
-        <WheelColumn values={months} selected={pad(date.getMonth() + 1)}     onChange={v => set('month', v)} label="MON"  />
+        <WheelColumn values={months} selected={pad(date.getMonth() + 1)}     onChange={v => set('month', v)} label={t("wheelMonth")}  />
         <Text style={{ color: '#64748B', fontSize: 18, marginBottom: 22, fontWeight: 'bold' }}>.</Text>
-        <WheelColumn values={years}  selected={date.getFullYear().toString()} onChange={v => set('year', v)}  label="JAHR" width={68} />
+        <WheelColumn values={years}  selected={date.getFullYear().toString()} onChange={v => set('year', v)}  label={t("wheelYear")} width={68} />
         <View style={{ width: 12 }} />
       </>)}
-      <WheelColumn values={hours} selected={pad(date.getHours())}   onChange={v => set('hour', v)}   label="STD" />
+      <WheelColumn values={hours} selected={pad(date.getHours())}   onChange={v => set('hour', v)}   label={t("wheelHour")} />
       <Text style={{ color: '#64748B', fontSize: 18, marginBottom: 22, fontWeight: 'bold' }}>:</Text>
-      <WheelColumn values={mins}  selected={pad(date.getMinutes())} onChange={v => set('minute', v)} label="MIN" />
+      <WheelColumn values={mins}  selected={pad(date.getMinutes())} onChange={v => set('minute', v)} label={t("wheelMinute")} />
     </View>
   );
 };
@@ -232,14 +233,18 @@ const DateTimePicker = ({ date, setDate, mode = 'datetime' }) => {
 // Cosine decay for import jokers: f(t) = N * 0.5 * (1 + cos(π*t/365))
 // Interpretation: decayFactor is applied to the *remaining* (orig - spent) pool, not as a hard ceiling.
 // This avoids the situation where decay rounds below the spent count and silently wipes earned reserves.
-const calcImportRemaining = (origAmount, importDate, spentFromImport) => {
+// Import-Restbestand zu einem beliebigen Zeitpunkt (Kosinus-Zerfall über 365 Tage)
+const calcImportRemainingAt = (origAmount, importDate, spentFromImport, ts) => {
   if (!origAmount || !importDate) return 0;
-  const t = (Date.now() - new Date(importDate).getTime()) / 86400000;
+  const t = (ts - new Date(importDate).getTime()) / 86400000;
+  if (t < 0) return Math.max(0, origAmount - (spentFromImport || 0));
   if (t >= 365) return 0;
   const remainingBeforeDecay = Math.max(0, origAmount - (spentFromImport || 0));
   const decayFactor = 0.5 * (1 + Math.cos(Math.PI * t / 365));
   return Math.max(0, Math.round(remainingBeforeDecay * decayFactor));
 };
+const calcImportRemaining = (origAmount, importDate, spentFromImport) =>
+  calcImportRemainingAt(origAmount, importDate, spentFromImport, Date.now());
 
 // --- VARIANTE B: dynamisches Expiry-Window ---
 // Effektives Window = max(originalWindow, windowDaysFromCurrentStreak)
@@ -433,6 +438,7 @@ export default function App() {
   const [elapsed, setElapsed] = useState(0);
   const [fastingHistory, setFastingHistory] = useState([]);
   const [view, setView] = useState('timer');
+  const [reportWeekOffset, setReportWeekOffset] = useState(1); // 0 = laufende Woche, 1 = letzte abgeschlossene Woche
 
   // Eating timer
   const [isEating, setIsEating] = useState(false);
@@ -459,10 +465,12 @@ export default function App() {
   const [weeksClean, setWeeksClean] = useState(0);
   const [lastGraceDate, setLastGraceDate] = useState(null);
   const [pendingJokerDate, setPendingJokerDate] = useState(null);
+  const [cleanRunMarker, setCleanRunMarker] = useState(undefined); // Letzter Tag, an dem ein 7-Tage-Lauf belohnt wurde ('' = noch keiner, undefined = nicht initialisiert)
   const [lastBonusWeek, setLastBonusWeek] = useState(null); // Marker für zuletzt bewertete Kalenderwoche (Wochen-Boni)
   const [lastAnniversaryYear, setLastAnniversaryYear] = useState(null); // Jahr des zuletzt vergebenen Jahrestags-Bonus
   const [jokerLog, setJokerLog] = useState([]); // Ereignis-Protokoll: {id, date, delta, reason}
   const [showBonusModal, setShowBonusModal] = useState(false);
+  const [selectedJokerBar, setSelectedJokerBar] = useState(null); // Index des per Long-Press gewählten Balkens
   // Joker batch system
   const [jokerBatches, setJokerBatches] = useState([]); // [{id, amount, earnedDate, windowDays}]
   const [importedJokers, setImportedJokers] = useState(0);       // original import N
@@ -493,6 +501,7 @@ export default function App() {
   // (Race zwischen loadData und Resume-Handler nach Cold-Start)
   const jokerRedeemLock = useRef(null);
   const anniversaryLock = useRef(null); // Sofort-Lock gegen Doppelvergabe innerhalb einer Session
+  const jokerChartScrolled = useRef(false); // Chart nur einmal initial auf "heute" scrollen
 
   // Modals
   const [showModal, setShowModal] = useState(false);
@@ -597,7 +606,7 @@ export default function App() {
   // --- NOTIFICATIONS ---
   useEffect(() => {
     if (isLoaded && !(isExpoGo && Platform.OS === 'android')) updateNotifications();
-  }, [notifyPre60, notifyPre30, notifyExact, useFixedWindow, windowStart, windowEnd, isFasting, startTime, targetHours, isEating, eatingStartTime, isLoaded]);
+  }, [notifyPre60, notifyPre30, notifyExact, useFixedWindow, windowStart, windowEnd, isFasting, startTime, targetHours, isEating, eatingStartTime, vacationMode, vacationStartDate, vacationEndDate, isLoaded]);
 
   const updateNotifications = async () => {
     try {
@@ -609,9 +618,37 @@ export default function App() {
       }
     } catch (e) { return; }
 
+    // Wochenbericht: montags 10:00 für die nächsten 4 Wochen (wird bei jedem App-Start/Änderung neu geplant).
+    // Übersprungen, wenn die gesamte berichtete Vorwoche im Urlaub lag.
+    try {
+      const now = new Date();
+      let monday = getStartOfWeek(now); monday.setHours(10, 0, 0, 0);
+      if (monday <= now) monday.setDate(monday.getDate() + 7);
+      for (let i = 0; i < 4; i++) {
+        const trigger = new Date(monday); trigger.setDate(monday.getDate() + i * 7);
+        const reportedStart = new Date(trigger); reportedStart.setDate(trigger.getDate() - 7); reportedStart.setHours(12, 0, 0, 0);
+        let allVacation = true;
+        for (let d = 0; d < 7; d++) {
+          const day = new Date(reportedStart); day.setDate(reportedStart.getDate() + d);
+          if (!isInVacationWindow(day)) { allVacation = false; break; }
+        }
+        if (allVacation) continue;
+        const secondsUntil = Math.floor((trigger.getTime() - Date.now()) / 1000);
+        if (secondsUntil <= 0) continue;
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            ...makeNotifContent(t("reportNotifTitle"), t("reportNotifBody", { week: getIsoWeek(reportedStart) })),
+            data: { type: 'weekly_report' },
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: secondsUntil, repeats: false },
+        });
+      }
+    } catch (e) { console.log('Weekly report notification error:', e.message); }
+
     const scheduleOneOff = async (triggerDate, title, body) => {
       const secondsUntil = Math.floor((triggerDate.getTime() - Date.now()) / 1000);
       if (secondsUntil <= 0) return;
+      if (isInVacationWindow(triggerDate)) return; // im Urlaub keine Fasten-Erinnerungen
       try {
         await Notifications.scheduleNotificationAsync({
           content: makeNotifContent(title, body),
@@ -951,6 +988,7 @@ export default function App() {
         setMigrationDone(p.migrationDone || false);
         setLastGraceDate(p.lastGraceDate || null);
         setLastBonusWeek(p.lastBonusWeek || null);
+        setCleanRunMarker(p.cleanRunMarker);
         setLastAnniversaryYear(p.lastAnniversaryYear || null);
         setJokerLog(Array.isArray(p.jokerLog) ? p.jokerLog : []);
 
@@ -1001,7 +1039,7 @@ export default function App() {
         vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
         windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
         autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, jokerLog, ...overrides
+        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, cleanRunMarker, lastAnniversaryYear, jokerLog, ...overrides
       }));
     } catch (e) {}
   };
@@ -1014,7 +1052,15 @@ export default function App() {
     vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
     windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
     autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, lastAnniversaryYear, jokerLog, isLoaded]);
+    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, cleanRunMarker, lastAnniversaryYear, jokerLog, isLoaded]);
+
+  // Fastenbeginn als "letzte Mahlzeit" nach Health Connect (für OmniHealth).
+  // 5 s entprellt, damit Bearbeitungen in mehreren Schritten nur einen Abgleich auslösen.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const timer = setTimeout(() => { syncLastMeals(fastingHistory, isFasting, startTime); }, 5000);
+    return () => clearTimeout(timer);
+  }, [fastingHistory, isFasting, startTime, isLoaded]);
 
   // Fasting timer tick
   useEffect(() => {
@@ -1127,19 +1173,32 @@ export default function App() {
   });
 
   useEffect(() => {
-    // Fall 1: App war offen oder im Hintergrund → Tap auf Notification
-    const sub = Notifications.addNotificationResponseReceivedListener(response => {
-      if (response.notification.request.content.data?.type === 'auto_csv_export') {
-        setTimeout(() => handleExportCSVRef.current?.(), 1000);
+    // Jede Antwort nur einmal verarbeiten: getLastNotificationResponseAsync liefert die letzte Antwort
+    // auch bei späteren Kaltstarts erneut (sonst z. B. erneuter CSV-Export bei jedem App-Start).
+    const handleResponse = async (response, delay) => {
+      if (!response) return;
+      const type = response.notification.request.content.data?.type;
+      if (type !== 'auto_csv_export' && type !== 'weekly_report') return;
+      const key = `${response.notification.request.identifier}|${response.notification.date}`;
+      try {
+        const last = await AsyncStorage.getItem('lastHandledNotifResponse');
+        if (last === key) return;
+        await AsyncStorage.setItem('lastHandledNotifResponse', key);
+      } catch (e) {}
+      if (type === 'auto_csv_export') {
+        setTimeout(() => handleExportCSVRef.current?.(), delay);
+      } else {
+        setReportWeekOffset(1);
+        setCollapsed(prev => ({ ...prev, report: false }));
+        setView('stats');
       }
-    });
+    };
+
+    // Fall 1: App war offen oder im Hintergrund → Tap auf Notification
+    const sub = Notifications.addNotificationResponseReceivedListener(response => { handleResponse(response, 1000); });
 
     // Fall 2: App war geschlossen (Kaltstart durch Notification-Tap)
-    Notifications.getLastNotificationResponseAsync().then(response => {
-      if (response?.notification.request.content.data?.type === 'auto_csv_export') {
-        setTimeout(() => handleExportCSVRef.current?.(), 1500);
-      }
-    });
+    Notifications.getLastNotificationResponseAsync().then(response => { handleResponse(response, 1500); });
 
     return () => sub.remove();
   }, []);
@@ -1495,10 +1554,228 @@ export default function App() {
     const d = new Date(date); const day = d.getDay();
     d.setDate(d.getDate() - day + (day === 0 ? -6 : 1)); d.setHours(0, 0, 0, 0); return d;
   };
+  const getIsoWeek = (date) => {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  };
+
+  // --- WOCHENBERICHT ---
+  // Alles wird aus History und Joker-Protokoll abgeleitet – nichts gespeichert, daher auch rückwirkend und nach Edits korrekt.
+  const minutesOfDay = (d) => { const x = new Date(d); return x.getHours() * 60 + x.getMinutes(); };
+  const circularMeanMin = (arr) => {
+    if (!arr.length) return null;
+    let sn = 0, cs = 0;
+    arr.forEach(m => { const a = (m / 1440) * 2 * Math.PI; sn += Math.sin(a); cs += Math.cos(a); });
+    let a = Math.atan2(sn / arr.length, cs / arr.length);
+    if (a < 0) a += 2 * Math.PI;
+    return Math.round((a / (2 * Math.PI)) * 1440) % 1440;
+  };
+  const circularDiffMin = (a, b) => { let d = a - b; if (d > 720) d -= 1440; if (d < -720) d += 1440; return d; };
+  const minToHHMM = (m) => m === null ? '–' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+  const computeWeekBasics = (ws) => {
+    const we = new Date(ws); we.setDate(we.getDate() + 7);
+    const now = new Date();
+    const inWeek = (dt) => { const d = new Date(dt); return d >= ws && d < we; };
+    const fasts = fastingHistory.filter(e => e.type === 'fast' && inWeek(e.end));
+    const jokerEntries = fastingHistory.filter(e => e.type === 'joker' && inWeek(e.end));
+    const dayKey = (dt) => getLocalYYYYMMDD(new Date(dt));
+    const successDays = new Set(fasts.filter(e => e.targetReached).map(e => dayKey(e.end)));
+    const vacDays = new Set(fastingHistory.filter(e => e.type === 'vacation' && inWeek(e.end)).map(e => dayKey(e.end)));
+
+    // Bewertbare Tage: vergangene Tage der Woche (laufende Woche inkl. heute), ohne reine Urlaubstage
+    const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const lastDay = we < todayEnd ? we : todayEnd;
+    let totalDays = 0;
+    for (let d = new Date(ws); d < lastDay; d.setDate(d.getDate() + 1)) {
+      const k = getLocalYYYYMMDD(d);
+      if (!vacDays.has(k) || successDays.has(k)) totalDays++;
+    }
+
+    const avgMs = fasts.length ? fasts.reduce((s, e) => s + e.duration, 0) / fasts.length : null;
+    const startMins = fasts.map(e => minutesOfDay(e.start));
+    const endMins = fasts.map(e => minutesOfDay(e.end));
+    const avgStart = circularMeanMin(startMins);
+    const avgEnd = circularMeanMin(endMins);
+    const spread = (fasts.length >= 3 && avgStart !== null)
+      ? Math.round(startMins.reduce((s, m) => s + Math.abs(circularDiffMin(m, avgStart)), 0) / startMins.length)
+      : null;
+
+    // Essensfenster: Lücke zwischen Ende eines Fastens und Beginn des nächsten (zugeordnet nach Fastenende)
+    const allFasts = fastingHistory.filter(e => e.type === 'fast').sort((a, b) => new Date(a.start) - new Date(b.start));
+    const eatGaps = [];
+    for (let i = 1; i < allFasts.length; i++) {
+      const prev = allFasts[i - 1];
+      if (!inWeek(prev.end)) continue;
+      const gap = new Date(allFasts[i].start) - new Date(prev.end);
+      if (gap > 0 && gap < 20 * 3600000) eatGaps.push(gap);
+    }
+    const avgEatMs = eatGaps.length ? eatGaps.reduce((s, g) => s + g, 0) / eatGaps.length : null;
+
+    // Joker-Bewegungen laut Protokoll
+    const logInWeek = (jokerLog || []).filter(e => inWeek(e.date));
+    const jokersEarned = logInWeek.filter(e => e.delta > 0 && e.reason !== 'refund').reduce((s, e) => s + e.delta, 0);
+    const jokersExpired = logInWeek.filter(e => e.reason === 'expired').reduce((s, e) => s - e.delta, 0)
+      + getImportDecayEvents().filter(e => inWeek(new Date(new Date(e.date).getTime() - 3 * 3600000))).reduce((s, e) => s - e.amount, 0);
+
+    const graceCount = fasts.filter(e => e.usedGrace).length;
+    const totalHrs = fasts.reduce((s, e) => s + e.duration / 3600000, 0);
+    const overtimeReached = fasts.length >= 6 && totalHrs >= fasts.length * (targetHours + 1);
+
+    const sortedByDur = [...fasts].sort((a, b) => b.duration - a.duration);
+    return {
+      ws, we, fasts, fastCount: fasts.length, avgMs, avgStart, avgEnd, spread, avgEatMs,
+      successCount: successDays.size, totalDays, graceCount,
+      jokersUsed: jokerEntries.length, jokersEarned, jokersExpired: Math.round(jokersExpired),
+      overtimeReached, avgHrs: fasts.length ? totalHrs / fasts.length : null,
+      best: sortedByDur[0] || null, worst: sortedByDur.length > 1 ? sortedByDur[sortedByDur.length - 1] : null,
+    };
+  };
+
+  const getWeeklyReport = (offset) => {
+    const thisMonday = getStartOfWeek(new Date());
+    const ws = new Date(thisMonday); ws.setDate(ws.getDate() - offset * 7);
+    const pws = new Date(ws); pws.setDate(pws.getDate() - 7);
+    const cur = computeWeekBasics(ws);
+    const prev = computeWeekBasics(pws);
+
+    // Joker-Bestand jeweils zum Wochenende (laufende Woche: jetzt)
+    const series = getJokerBalanceSeries(offset + 1, 0);
+    const balCur = series[1] && series[1].hasData ? Math.round(series[1].total) : null;
+    const balPrev = series[0] && series[0].hasData ? Math.round(series[0].total) : null;
+
+    // Bester Ø der letzten 8 Wochen?
+    let best8 = false;
+    if (cur.fastCount >= 4 && cur.avgMs !== null) {
+      best8 = true;
+      for (let i = 1; i <= 7; i++) {
+        const w = new Date(ws); w.setDate(w.getDate() - i * 7);
+        const b = computeWeekBasics(w);
+        if (b.fastCount >= 4 && b.avgMs >= cur.avgMs) { best8 = false; break; }
+      }
+    }
+
+    // Erkenntnisse (regelbasiert, nach Priorität)
+    const ins = [];
+    const hasPrev = prev.fastCount > 0;
+    if (cur.fastCount > 0) {
+      const goalDiff = cur.successCount - prev.successCount;
+      if (cur.totalDays > 0 && cur.successCount === cur.totalDays && offset > 0) ins.push({ p: 9, text: t("reportInsPerfect") });
+      if (best8) ins.push({ p: 8, text: t("reportInsBest8") });
+      if (cur.jokersUsed >= 2 && cur.jokersUsed > cur.jokersEarned) ins.push({ p: 8, text: t("reportInsJokerHeavy", { n: cur.jokersUsed, earned: cur.jokersEarned }) });
+      if (hasPrev && cur.avgStart !== null && prev.avgStart !== null) {
+        const shift = circularDiffMin(cur.avgStart, prev.avgStart);
+        if (shift >= 30 && goalDiff < 0) ins.push({ p: 7, text: t("reportInsStartLaterWorse", { min: shift }) });
+        else if (Math.abs(shift) >= 30) ins.push({ p: 4, text: t("reportInsStartShift", { min: Math.abs(shift), dir: shift > 0 ? t("reportLater") : t("reportEarlier") }) });
+      }
+      if (hasPrev && goalDiff >= 1) ins.push({ p: 6, text: t("reportInsGoalUp", { n: goalDiff }) });
+      if (hasPrev && goalDiff <= -1) ins.push({ p: 6, text: t("reportInsGoalDown", { n: -goalDiff }) });
+      if (hasPrev && cur.avgMs !== null && prev.avgMs !== null) {
+        const dMin = Math.round((cur.avgMs - prev.avgMs) / 60000);
+        if (dMin >= 20) ins.push({ p: 5, text: t("reportInsDurUp", { min: dMin }) });
+        if (dMin <= -20) ins.push({ p: 5, text: t("reportInsDurDown", { min: -dMin }) });
+      }
+      const eatTarget = 24 - targetHours;
+      if (cur.avgEatMs !== null && cur.avgEatMs / 3600000 > eatTarget + 0.5) ins.push({ p: 5, text: t("reportInsEatLong", { h: (cur.avgEatMs / 3600000).toFixed(1), target: eatTarget }) });
+      if (cur.spread !== null && cur.spread >= 45) ins.push({ p: 4, text: t("reportInsIrregular", { min: cur.spread }) });
+      if (cur.spread !== null && cur.spread <= 15) ins.push({ p: 3, text: t("reportInsRegular", { min: cur.spread }) });
+      if (cur.jokersUsed === 0 && cur.graceCount === 0 && cur.fastCount >= 5) ins.push({ p: 2, text: t("reportInsJokerNone") });
+    }
+    ins.sort((a, b) => b.p - a.p);
+    const insights = ins.slice(0, 3).map(i => i.text);
+    if (cur.fastCount > 0 && insights.length === 0) insights.push(t("reportInsNothing"));
+
+    return { offset, cur, prev, balCur, balPrev, insights, weekNo: getIsoWeek(ws) };
+  };
+
+  const getReportMaxOffset = () => {
+    const firstEnd = fastingHistory.reduce((min, e) => { const ts = new Date(e.end).getTime(); return ts < min ? ts : min; }, Infinity);
+    if (!isFinite(firstEnd)) return 1;
+    const diff = getStartOfWeek(new Date()) - getStartOfWeek(new Date(firstEnd));
+    return Math.max(1, Math.round(diff / (7 * 86400000)));
+  };
+
   const getDaysFastedThisWeek = () => {
     const start = getStartOfWeek();
     // Zählt jetzt nach END-Datum
     return fastingHistory.filter(e => e.targetReached && new Date(e.end) >= start && new Date(e.end) <= new Date()).length;
+  };
+
+  // Wöchentliche Joker-Bilanz: Vergangenheit (aus Protokoll rekonstruiert) + Prognose.
+  // Liefert Wochen-Buckets mit { weekStart, earned, imported, total, isFuture, hasData }.
+  const getJokerBalanceSeries = (weeksBack = 12, weeksAhead = 12) => {
+    const now = new Date();
+    const nowTs = now.getTime();
+    const thisMonday = getStartOfWeek(now);
+    const log = [...(jokerLog || [])].map(e => ({ ...e, ts: new Date(e.date).getTime() }));
+    const logStartTs = log.length > 0 ? Math.min(...log.map(e => e.ts)) : Infinity;
+
+    // Anker: aktueller Stand
+    const earnedNow = (jokerBatches || [])
+      .filter(b => isBatchActive(b, nowTs, streak))
+      .reduce((s, b) => s + b.amount, 0);
+    const importSpentNow = importedJokersSpent || 0;
+    // Wie viele Altbestands-Joker waren zu einem Zeitpunkt bereits eingesetzt?
+    const importSpentAt = (ts) => ts >= nowTs
+      ? importSpentNow
+      : Math.max(0, importSpentNow - log.filter(e => e.reason === 'spentImport' && e.ts > ts).length);
+
+    const buckets = [];
+    for (let i = -weeksBack; i <= weeksAhead; i++) {
+      const wStart = new Date(thisMonday);
+      wStart.setDate(wStart.getDate() + i * 7);
+      const wEndTs = wStart.getTime() + 7 * 86400000 - 1;
+      const isCurrent = i === 0;
+      const isFuture = i > 0;
+      // Bewertungszeitpunkt: vergangene/zukünftige Wochen am Wochenende, aktuelle Woche = jetzt
+      const evalTs = isCurrent ? nowTs : wEndTs;
+
+      let earned;
+      if (isCurrent) {
+        earned = earnedNow;
+      } else if (isFuture) {
+        // Prognose: bekannte Verfallsdaten, keine neuen Verdienste
+        earned = (jokerBatches || [])
+          .filter(b => isBatchActive(b, evalTs, streak))
+          .reduce((s, b) => s + b.amount, 0);
+      } else {
+        // Vergangenheit: Log-Bewegungen nach dem Zeitpunkt rückgängig machen
+        const earnedDelta = log
+          .filter(e => e.ts > evalTs && e.reason !== 'spentImport')
+          .reduce((s, e) => s + e.delta, 0);
+        earned = Math.max(0, earnedNow - earnedDelta);
+      }
+      const imported = calcImportRemainingAt(importedJokers, importedJokersDate, importSpentAt(evalTs), evalTs);
+      const hasData = isCurrent || isFuture || evalTs >= logStartTs;
+      buckets.push({ weekStart: wStart, earned, imported, total: earned + imported, isFuture, isCurrent, hasData });
+    }
+    return buckets;
+  };
+
+  // Wöchentlicher Zerfall des Altbestands als abgeleitete Verlaufs-Einträge.
+  // Nicht gespeichert, sondern deterministisch berechnet – deshalb auch rückwirkend vollständig.
+  const getImportDecayEvents = () => {
+    if (!importedJokers || !importedJokersDate) return [];
+    const nowTs = Date.now();
+    const importTs = new Date(importedJokersDate).getTime();
+    const log = (jokerLog || []).map(e => ({ ...e, ts: new Date(e.date).getTime() }));
+    const spentAt = (ts) => Math.max(0, (importedJokersSpent || 0) - log.filter(e => e.reason === 'spentImport' && e.ts > ts).length);
+    const events = [];
+    let wStart = getStartOfWeek(new Date(importTs)).getTime();
+    while (wStart < nowTs) {
+      const a = Math.max(wStart, importTs);
+      const b = Math.min(wStart + 7 * 86400000, nowTs);
+      // Einsatz-Stand konstant halten, damit nur der Zerfall gemessen wird
+      const spent = spentAt(b);
+      const decay = calcImportRemainingAt(importedJokers, importedJokersDate, spent, a)
+                  - calcImportRemainingAt(importedJokers, importedJokersDate, spent, b);
+      if (decay >= 1) events.push({ key: `d-${wStart}`, date: new Date(b), amount: -decay, reason: 'importDecay' });
+      wStart += 7 * 86400000;
+    }
+    return events;
   };
 
   // Berechnet den aktuellen Stand aller Joker-Verdienstmöglichkeiten für das Übersichts-Popup.
@@ -1541,11 +1818,8 @@ export default function App() {
     const countFactor = Math.min(1, fastsThisWeek.length / 6);
     const overtimePct = overtimeReached ? 1 : avgFactor * countFactor;
 
-    // 5) Perfekte Woche: erfolgreiche Tage der KW, ohne Joker/Gnadenfrist
-    const successDaysThisWeek = fastsThisWeek.filter(e => e.targetReached).length;
-    const jokersThisWeek = fastingHistory.filter(e => e.type === 'joker' && new Date(e.start) >= weekStart).length;
-    const graceThisWeek = lastGraceDate && new Date(lastGraceDate) >= weekStart;
-    const perfectPossible = jokersThisWeek === 0 && !graceThisWeek;
+    // 5) 7-Tage-Lauf ohne Joker: saubere Tage seit letztem Bonus bzw. letztem Bruch
+    const cleanRunDone = cleanRunMarker === undefined ? 0 : computeCleanRunDays(fastingHistory, cleanRunMarker || null).length % 7;
 
     // 6) Rekord: aktueller PR
     const prMs = longestFastMs;
@@ -1555,7 +1829,7 @@ export default function App() {
       streak: { done: streakDone, left: streakLeft, pct: streakDone / 90 },
       anniversary: { daysLeft: anniversaryDaysLeft, pct: anniversaryDaysLeft !== null ? (365 - anniversaryDaysLeft) / 365 : 0 },
       overtime: { delta: overtimeDelta, reached: overtimeReached, avgThisWeek, fastsCount: fastsThisWeek.length, pct: overtimePct },
-      perfect: { done: successDaysThisWeek, possible: perfectPossible, pct: perfectPossible ? successDaysThisWeek / 7 : 0 },
+      cleanRun: { done: cleanRunDone, left: 7 - cleanRunDone, pct: cleanRunDone / 7 },
       record: { prMs },
     };
   };
@@ -1657,12 +1931,6 @@ export default function App() {
         const oldest = new Date(Math.min(...jokerEntries.map(e => new Date(e.end).getTime())));
         const monthsSpan = Math.max(1, (new Date() - oldest) / (1000 * 60 * 60 * 24 * 30));
         return (jokerEntries.length / monthsSpan).toFixed(1);
-      })(),
-      abortCount: fastingHistory.filter(e => e.type === 'fast' && !e.targetReached && !e.usedGrace && (e.duration / 3600000) < targetHours * 0.936).length,
-      abortRate: (() => {
-        const allF = fastingHistory.filter(e => e.type === 'fast');
-        const aborts = allF.filter(e => !e.targetReached && !e.usedGrace && (e.duration / 3600000) < targetHours * 0.936).length;
-        return allF.length > 0 ? Math.round((aborts / allF.length) * 100) : 0;
       })(),
 
       // Wochentag-Analyse: Erfolgsrate & Ø Dauer pro Wochentag
@@ -1946,7 +2214,10 @@ export default function App() {
     const GRACE_THRESHOLD = 0.936;
     const isNearMiss = !isTargetReached && (durationHours / targetHours) >= GRACE_THRESHOLD;
 
-    const newEntry = { id: existingId || nextId(), start, end, duration: durationMs, targetReached: isTargetReached, type: 'fast', usedGrace: false };
+    // Beim Bearbeiten Gnadenfrist behalten, solange der Eintrag weiterhin knapp verfehlt
+    const existingEntry = existingId ? fastingHistory.find(item => item.id === existingId) : null;
+    const keepGrace = !!(existingEntry && existingEntry.usedGrace && isNearMiss);
+    const newEntry = { id: existingId || nextId(), start, end, duration: durationMs, targetReached: isTargetReached, type: 'fast', usedGrace: keepGrace };
 
     let newHistory;
     if (existingId) newHistory = fastingHistory.map(item => item.id === existingId ? newEntry : item);
@@ -2023,7 +2294,7 @@ export default function App() {
           bonusReasons.push(t("bonusRecord", { duration: formatHoursMinutes(durationMs) }));
         }
 
-        // Kalenderwochen-Boni (Überstunden, Perfekte Woche) auf abgeschlossene Vorwoche
+        // Kalenderwochen-Bonus (Überstunden) auf abgeschlossene Vorwoche
         const weekBonus = computeCalendarWeekBonusBatches(newHistory, newStreak);
         if (weekBonus.batches.length > 0) {
           extraBonusBatches.push(...weekBonus.batches);
@@ -2064,7 +2335,9 @@ export default function App() {
     } else if (existingId) {
       // Edit-Pfad: Streak komplett aus History neu berechnen (Punkt 9).
       // Verhindert künstliches Halten des Streaks durch nachträgliche Kürzung erfolgreicher Einträge.
-      recomputeStreakFromHistory(newHistory);
+      recomputeStreakFromHistory(newHistory, fastingHistory);
+      // Rekord nachziehen (ohne Bonus – der wird nur beim Abschluss vergeben)
+      if (durationMs > longestFastMs) setLongestFastMs(durationMs);
       // Laufende Timer live nachziehen, falls der Edit sie betrifft
       syncRunningTimersWithHistory(newHistory, newEntry);
     }
@@ -2112,42 +2385,51 @@ export default function App() {
   // Deshalb darf recompute den aktuellen streak NUR dann senken, wenn in der
   // jüngsten Vergangenheit (letzte 30 Tage) eine echte Lücke erkennbar ist.
   // Für ältere Edits wird der streak-State nicht angefasst — nur lastSuccessDate.
-  const recomputeStreakFromHistory = (history) => {
+  // Zählt den aktuellen Lauf rückwärts ab dem letzten Erfolgstag (toleriert 1-Tages-Lücken wegen Fastentag-Verschiebung).
+  const computeHistoryRun = (history) => {
     const successDays = new Set();
-    history.forEach(e => {
-      // Füge hier (e.type === 'vacation') als Erfolg hinzu!
+    (history || []).forEach(e => {
       const isSuccess = (e.type === 'joker') || (e.type === 'vacation') || (e.type === 'fast' && (e.targetReached || e.usedGrace));
       if (isSuccess) successDays.add(getLocalYYYYMMDD(new Date(e.end)));
     });
-    if (successDays.size === 0) return; // Nichts tun — History kann unvollständig sein
-
+    if (successDays.size === 0) return null;
     const sortedDays = [...successDays].sort();
     const lastDay = sortedDays[sortedDays.length - 1];
-    const today = new Date(); today.setHours(0,0,0,0);
-    const lastDayDate = new Date(lastDay);
-
-    // Wenn der letzte Eintrag mehr als 2 Tage zurück liegt → echter Streak-Bruch
-    if (daysBetween(today, lastDayDate) > 2) {
-      // Nur lastSuccessDate aktualisieren, streak nicht anfassen
-      setLastSuccessDate(lastDay);
-      return;
-    }
-
-    // Streak rückwärts zählen ab lastDay — toleriert 1-Tages-Lücken
-    let streakCount = 1;
+    let count = 1;
     let cursor = new Date(lastDay);
     for (let i = sortedDays.length - 2; i >= 0; i--) {
       const prev = new Date(sortedDays[i]);
       const gap = daysBetween(cursor, prev);
-      if (gap === 1) { streakCount++; cursor = prev; }
-      else if (gap === 2) { streakCount += 2; cursor = prev; }
+      if (gap === 1) { count++; cursor = prev; }
+      else if (gap === 2) { count += 2; cursor = prev; }
       else break;
     }
+    return { lastDay, count };
+  };
 
-    // Streak nur erhöhen oder gleich lassen — nie senken (importierter Streak!)
-    setStreak(prev => Math.max(prev, streakCount));
-    setLastSuccessDate(lastDay);
-    setLongestStreak(prev => Math.max(prev, streakCount));
+  // Streak nach Edit/Delete nachziehen. Der importierte Streak steckt nicht in der History,
+  // deshalb wird nur die DIFFERENZ zwischen altem und neuem History-Lauf auf den Streak angewendet
+  // (heutigen Erfolg gelöscht/entwertet → Streak −1; ergänzt → +1). Ältere Lücken bleiben unberührt.
+  const recomputeStreakFromHistory = (history, oldHistory = fastingHistory) => {
+    const run = computeHistoryRun(history);
+    if (!run) return; // Nichts tun — History kann unvollständig sein
+
+    // lastSuccessDate immer an die History angleichen (steuert u. a. die Flamme auf dem Home-Tab)
+    setLastSuccessDate(run.lastDay);
+
+    const today = new Date(); today.setHours(0,0,0,0);
+    if (daysBetween(today, new Date(run.lastDay)) > 2) return; // echter Bruch → Streak-State nicht anfassen
+
+    const oldRun = computeHistoryRun(oldHistory);
+    const oldIsCurrent = oldRun && daysBetween(today, new Date(oldRun.lastDay)) <= 2;
+    if (oldIsCurrent) {
+      const delta = run.count - oldRun.count;
+      if (delta !== 0) setStreak(prev => Math.max(0, prev + delta));
+      if (delta > 0) setLongestStreak(prev => Math.max(prev, streak + delta));
+    } else {
+      setStreak(prev => Math.max(prev, run.count));
+      setLongestStreak(prev => Math.max(prev, run.count));
+    }
   };
 
   const checkStreakUpdate = (dateObj, s, j, w, lsd) => {
@@ -2175,6 +2457,72 @@ export default function App() {
     }
     return null;
   };
+
+  // --- 7-TAGE-LAUF OHNE JOKER (ersetzt die Perfekte Woche) ---
+  // Wird bei jedem Aufruf komplett aus der History abgeleitet (kein eigener Zähler → kein Drift bei Bearbeitungen).
+  // Zählt rückwärts ab heute die erfolgreichen Fastentage (Ziel erreicht, ohne Gnadenfrist) bis zum ersten Bruch:
+  //   · Joker oder Gnadenfrist an einem Tag → Lauf endet
+  //   · Tag ohne Erfolg (kein/zu kurzes Fasten) → Lauf endet
+  //   · Urlaubstag → pausiert (zählt nicht, bricht nicht)
+  //   · heute ohne Eintrag → wird übersprungen (Tag läuft noch)
+  // Gezählt wird nur NACH dem Marker (letzter belohnter Tag) → jeder Tag kann nur einmal zu einem Bonus beitragen.
+  const computeCleanRunDays = (history, marker) => {
+    const byDay = {};
+    for (const e of history) {
+      const key = getLocalYYYYMMDD(new Date(e.end));
+      const d = byDay[key] || (byDay[key] = { joker: false, grace: false, success: false, vacation: false });
+      if (e.type === 'joker') d.joker = true;
+      else if (e.type === 'vacation') d.vacation = true;
+      else if (e.type === 'fast') {
+        if (e.usedGrace) d.grace = true;
+        else if (e.targetReached) d.success = true;
+      }
+    }
+    const days = [];
+    const cursor = new Date(); cursor.setHours(12, 0, 0, 0);
+    const todayKey = getLocalYYYYMMDD(cursor);
+    for (let i = 0; i < 400; i++) {
+      const key = getLocalYYYYMMDD(cursor);
+      if (marker && key <= marker) break;
+      const d = byDay[key];
+      if (!d) {
+        if (key === todayKey) { cursor.setDate(cursor.getDate() - 1); continue; }
+        break;
+      }
+      if (d.joker || d.grace) break;
+      if (d.success) days.unshift(key);
+      else if (!d.vacation) break;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return days; // aufsteigend sortiert
+  };
+
+  // Bonus vergeben, sobald 7 saubere Tage nach dem Marker beisammen sind.
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (cleanRunMarker === undefined) {
+      // Einführung: kein rückwirkender Bonus für bereits laufende Läufe, angefangener Fortschritt bleibt erhalten
+      const days = computeCleanRunDays(fastingHistory, null);
+      const full = Math.floor(days.length / 7) * 7;
+      setCleanRunMarker(full > 0 ? days[full - 1] : '');
+      return;
+    }
+    const days = computeCleanRunDays(fastingHistory, cleanRunMarker || null);
+    if (days.length < 7) return;
+    const blocks = Math.floor(days.length / 7);
+    const newMarker = days[blocks * 7 - 1];
+    const windowDays = getExpiryWindowDays(streak);
+    const newBatches = Array.from({ length: blocks }, () => ({ id: nextId(), amount: 1, earnedDate: newMarker, windowDays, reason: 'cleanRun' }));
+    setCleanRunMarker(newMarker);
+    appendJokerLog(newBatches.map(() => ({ delta: 1, reason: 'cleanRun' })));
+    setJokerBatches(prev => {
+      const merged = [...prev, ...newBatches];
+      setJokers(calcTotalJokers(merged, importedJokers, importedJokersDate, importedJokersSpent, streak));
+      return merged;
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setTimeout(() => Alert.alert(t("bonusTitle"), t("bonusCleanRun", { count: blocks })), 900);
+  }, [fastingHistory, isLoaded, cleanRunMarker]);
 
   // Berechnet Wochen-Boni für die zuletzt abgeschlossene Kalenderwoche (Mo–So), ohne State zu setzen.
   // Gibt { batches, reasons, weekKey } zurück. weekKey ist null wenn die Woche schon bewertet wurde.
@@ -2206,13 +2554,7 @@ export default function App() {
       reasons.push(t("bonusOvertime"));
     }
 
-    // Perfekte Woche: 7/7 erfolgreich, keine Gnadenfrist, kein Joker
-    const successCount = fastsInWeek.filter(e => e.targetReached).length;
-    const usedGrace = fastsInWeek.some(e => e.usedGrace);
-    if (successCount >= 7 && !usedGrace && jokersInWeek.length === 0) {
-      batches.push({ id: nextId(), amount: 1, earnedDate: dateStr, windowDays, reason: 'perfect' });
-      reasons.push(t("bonusPerfectWeek"));
-    }
+    // (Perfekte Woche entfernt – ersetzt durch rollierenden 7-Tage-Lauf ohne Joker, siehe computeCleanRunDays)
 
     return { batches, reasons, weekKey };
   };
@@ -2444,6 +2786,19 @@ export default function App() {
   };
 
   // Urlaub ist nur aktiv wenn vacationMode gesetzt UND das Startdatum erreicht ist
+  // Liegt ein Zeitpunkt innerhalb des Urlaubszeitraums (Start-Tag 00:00 bis End-Tag 23:59)?
+  const isInVacationWindow = (date) => {
+    if (!vacationMode || !vacationStartDate) return false;
+    const s0 = new Date(vacationStartDate); s0.setHours(0, 0, 0, 0);
+    const d = new Date(date);
+    if (d < s0) return false;
+    if (vacationEndDate) {
+      const e = new Date(vacationEndDate); e.setHours(23, 59, 59, 999);
+      if (d > e) return false;
+    }
+    return true;
+  };
+
   const isVacationActive = (refDate = new Date()) => {
     if (!vacationMode) return false;
     if (!vacationStartDate) return false;
@@ -2487,7 +2842,7 @@ export default function App() {
       }
     } else {
       const used = vacationsUsedThisYear.filter(v => new Date(typeof v === 'string' ? v : v.start).getFullYear() === now.getFullYear()).length;
-      if (used >= 3) { Alert.alert(t("alertLimitTitle"), t("alertVacationYearLimit")); return; }
+      if (used >= 5) { Alert.alert(t("alertLimitTitle"), t("alertVacationYearLimit")); return; }
       setTempVacationStart(new Date()); const end = new Date(); end.setDate(end.getDate() + 7); setTempVacationEnd(end);
       setShowVacationModal(true);
     }
@@ -2496,6 +2851,7 @@ export default function App() {
   const confirmVacationStart = async () => {
     if (tempVacationEnd <= tempVacationStart) return Alert.alert(t("alertErrorTitle"), t("alertVacationEndAfterStart"));
     const thisDays = Math.ceil((tempVacationEnd - tempVacationStart) / 86400000);
+    if (thisDays < 3) return Alert.alert(t("alertLimitTitle"), t("alertVacationMinSingle"));
     if (thisDays > 21) return Alert.alert(t("alertLimitTitle"), t("alertVacationMaxSingle"));
     const now = new Date();
     const usedDaysThisYear = vacationsUsedThisYear
@@ -2547,7 +2903,7 @@ export default function App() {
       { text: t("btnYes"), onPress: () => {
         const newHistory = fastingHistory.filter(x => x.id !== id);
         setFastingHistory(newHistory);
-        recomputeStreakFromHistory(newHistory);
+        recomputeStreakFromHistory(newHistory, fastingHistory);
         // Laufende Essenszeit nachziehen, falls der gelöschte Eintrag sie definiert hat
         if (isEating && eatingStartTime && entry && entry.type === 'fast') {
           const deletedEnd = new Date(entry.end).getTime();
@@ -2580,6 +2936,9 @@ export default function App() {
 
   const toggleSection = async (key) => {
     const next = { ...collapsed, [key]: !collapsed[key] };
+    // Beim Zuklappen des Joker-Verlaufs den Chart-Scroll-Guard zurücksetzen,
+    // damit er beim nächsten Öffnen wieder auf "heute" startet.
+    if (key === 'jokerLog' && next.jokerLog) { jokerChartScrolled.current = false; setSelectedJokerBar(null); }
     setCollapsed(next);
     try { await AsyncStorage.setItem('collapsedSections', JSON.stringify(next)); } catch (e) {}
   };
@@ -2593,6 +2952,22 @@ export default function App() {
 
 
   const vacActive = isVacationActive();
+
+  // Urlaub beginnt, während Fasten/Essenszeit noch läuft → Timer ohne History-Eintrag schließen.
+  // Die Urlaubstage sind über den Vacation-Sync abgedeckt, ein Eintrag würde nur doppelt zählen.
+  useEffect(() => {
+    if (!isLoaded || !vacActive) return;
+    if (isFasting || isEating) {
+      setIsFasting(false); setStartTime(null); setElapsed(0);
+      setIsEating(false); setEatingStartTime(null); setEatingElapsed(0);
+    }
+  }, [vacActive, isLoaded, isFasting, isEating]);
+
+  // Uhrzeit, zu der das laufende Fasten sein Ziel erreicht
+  const goalAtStr = (isFasting && startTime)
+    ? new Date(new Date(startTime).getTime() + targetHours * 3600000)
+        .toLocaleTimeString(currentLang === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' })
+    : '';
   const activeProgress = vacActive ? 100 : (isFasting ? fastingProgress : (isEating ? eatingProgress : (pendingJokerDate ? 100 : 0)));
   const strokeDash = circumference - (activeProgress / 100) * circumference;
   const circleColor = vacActive ? "#00E5FF" : (pendingJokerDate && !isFasting && !isEating ? "#D946EF" : isFasting ? "#FF6D00" : (isEating ? "#00E676" : "#00E676"));
@@ -2809,82 +3184,105 @@ export default function App() {
       ) : view === 'stats' ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 120 }]}>
 
-        {/* ── FASTEN-COACH ─────────────────────────────── */}
-          <TouchableOpacity onPress={() => toggleSection('coach')} style={styles.sectionHeader} activeOpacity={0.7}>
+        {/* ── WOCHENBERICHT ─────────────────────────────── */}
+          <TouchableOpacity onPress={() => toggleSection('report')} style={styles.sectionHeader} activeOpacity={0.7}>
             <View style={styles.row}>
-              <Zap size={16} color="#FBBF24" />
-              <Text style={styles.sectionHeaderText}>{t("statsCoach")}</Text>
+              <ClipboardList size={16} color="#FBBF24" />
+              <Text style={styles.sectionHeaderText}>{t("reportTitle")}</Text>
             </View>
-            {collapsed.coach ? <ChevronDown size={18} color="#64748B" /> : <ChevronUp size={18} color="#64748B" />}
+            {collapsed.report ? <ChevronDown size={18} color="#64748B" /> : <ChevronUp size={18} color="#64748B" />}
           </TouchableOpacity>
-          
-          {!collapsed.coach && (
-            <View style={styles.collapsibleCard}>
-              <Text style={{ color: '#CBD5E1', fontSize: 14, lineHeight: 22, padding: 5 }}>
-                {(() => {
-                  const opt = stats?.optimalStart;
-                  let coachText = "";
 
-                  // 1. Post-Joker-Motivation
-                  const yesterday = new Date();
-                  yesterday.setDate(yesterday.getDate() - 1);
-                  const yesterdayStr = getLocalYYYYMMDD(yesterday);
-                  const yesterdayJoker = fastingHistory.some(e => e.type === 'joker' && getLocalYYYYMMDD(new Date(e.end)) === yesterdayStr);
+          {!collapsed.report && (() => {
+            const rep = getWeeklyReport(reportWeekOffset);
+            const { cur, prev } = rep;
+            const maxOffset = getReportMaxOffset();
+            const weEnd = new Date(cur.we); weEnd.setDate(weEnd.getDate() - 1);
+            const fmtD = (d) => d.toLocaleDateString(currentLang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit' });
+            const GOOD = '#69F0AE', BAD = '#FF5252', NEUTRAL = '#94A3B8';
+            // better: 1 = höher besser, -1 = niedriger besser, 0 = neutral
+            const deltaView = (diff, better, unit = '') => {
+              if (diff === null || diff === undefined || isNaN(diff)) return { text: '–', color: '#475569' };
+              if (diff === 0) return { text: '±0' + unit, color: NEUTRAL };
+              const color = better === 0 ? NEUTRAL : ((diff > 0) === (better > 0) ? GOOD : BAD);
+              return { text: `${diff > 0 ? '▲ +' : '▼ '}${diff}${unit}`, color };
+            };
+            const minDiff = (a, b) => (a === null || b === null) ? null : Math.round((a - b) / 60000);
+            const shiftView = (a, b) => {
+              if (a === null || b === null) return { text: '–', color: '#475569' };
+              const d = circularDiffMin(a, b);
+              if (d === 0) return { text: `±0 ${t("reportMinUnit")}`, color: NEUTRAL };
+              return { text: `${Math.abs(d)} ${t("reportMinUnit")} ${d > 0 ? t("reportLater") : t("reportEarlier")}`, color: NEUTRAL };
+            };
+            const hasPrev = prev.fastCount > 0;
+            const rows = [
+              { label: t("reportAvgDuration"), value: cur.avgMs !== null ? formatHoursMinutes(cur.avgMs) : '–', d: hasPrev ? deltaView(minDiff(cur.avgMs, prev.avgMs), 1, ` ${t("reportMinUnit")}`) : null },
+              { label: t("reportGoalDays"), value: t("reportGoalDaysValue", { done: cur.successCount, total: cur.totalDays }), d: hasPrev ? deltaView(cur.successCount - prev.successCount, 1) : null },
+              { label: t("reportAvgStart"), value: minToHHMM(cur.avgStart), d: hasPrev ? shiftView(cur.avgStart, prev.avgStart) : null },
+              { label: t("reportAvgEnd"), value: minToHHMM(cur.avgEnd), d: hasPrev ? shiftView(cur.avgEnd, prev.avgEnd) : null },
+              { label: t("reportEatWindow"), value: cur.avgEatMs !== null ? formatHoursMinutes(cur.avgEatMs) : '–', d: hasPrev ? deltaView(minDiff(cur.avgEatMs, prev.avgEatMs), -1, ` ${t("reportMinUnit")}`) : null },
+              { label: t("reportSpread"), value: cur.spread !== null ? t("reportSpreadValue", { min: cur.spread }) : '–', d: (hasPrev && cur.spread !== null && prev.spread !== null) ? deltaView(cur.spread - prev.spread, -1, ` ${t("reportMinUnit")}`) : null },
+              { label: t("reportGrace"), value: String(cur.graceCount), d: hasPrev ? deltaView(cur.graceCount - prev.graceCount, -1) : null },
+              { label: t("reportJokersUsed"), value: String(cur.jokersUsed), d: hasPrev ? deltaView(cur.jokersUsed - prev.jokersUsed, -1) : null },
+              { label: t("reportJokersEarned"), value: String(cur.jokersEarned), d: hasPrev ? deltaView(cur.jokersEarned - prev.jokersEarned, 1) : null },
+              { label: t("reportJokersLost"), value: String(cur.jokersExpired), d: hasPrev ? deltaView(cur.jokersExpired - prev.jokersExpired, -1) : null },
+              { label: t("reportJokerBalance"), value: rep.balCur !== null ? String(rep.balCur) : '–', d: (rep.balCur !== null && rep.balPrev !== null) ? deltaView(rep.balCur - rep.balPrev, 1) : null },
+            ];
+            const dayName = (e) => new Date(e.end).toLocaleDateString(currentLang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit' });
+            return (
+              <View style={styles.collapsibleCard}>
+                {/* Wochen-Navigation */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <TouchableOpacity disabled={reportWeekOffset >= maxOffset} onPress={() => setReportWeekOffset(o => Math.min(maxOffset, o + 1))} style={{ padding: 6, opacity: reportWeekOffset >= maxOffset ? 0.3 : 1 }}>
+                    <ChevronLeft size={22} color="#CBD5E1" />
+                  </TouchableOpacity>
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 15 }}>
+                      {t("reportWeekLabel", { week: rep.weekNo, from: fmtD(cur.ws), to: fmtD(weEnd) })}
+                    </Text>
+                    <Text style={{ color: '#64748B', fontSize: 12, marginTop: 2 }}>
+                      {reportWeekOffset === 0 ? t("reportRunning") : t("reportVsPrev")}
+                    </Text>
+                  </View>
+                  <TouchableOpacity disabled={reportWeekOffset <= 0} onPress={() => setReportWeekOffset(o => Math.max(0, o - 1))} style={{ padding: 6, opacity: reportWeekOffset <= 0 ? 0.3 : 1 }}>
+                    <ChevronRight size={22} color="#CBD5E1" />
+                  </TouchableOpacity>
+                </View>
 
-                  if (yesterdayJoker) {
-                    coachText += t("coachPostJoker");
-                  }
+                {cur.fastCount === 0 ? (
+                  <Text style={{ color: '#94A3B8', fontSize: 14, textAlign: 'center', paddingVertical: 12 }}>{t("reportNoData")}</Text>
+                ) : (<>
+                  {/* Erkenntnisse */}
+                  <View style={{ backgroundColor: 'rgba(251,191,36,0.08)', borderColor: 'rgba(251,191,36,0.25)', borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 }}>
+                    <Text style={{ color: '#FBBF24', fontWeight: 'bold', fontSize: 13, marginBottom: 6 }}>{t("reportInsightsTitle")}</Text>
+                    {rep.insights.map((txt, i) => (
+                      <Text key={i} style={{ color: '#CBD5E1', fontSize: 13, lineHeight: 20, marginTop: i ? 4 : 0 }}>• {txt}</Text>
+                    ))}
+                  </View>
 
-                  // 2. Wochenend-Warnung (Wochentag-Analyse)
-                  const todayIdx = new Date().getDay();
-                  const mappedIdx = todayIdx === 0 ? 6 : todayIdx - 1; // Umwandlung in Mo=0, So=6
-                  const todayStat = stats?.weekdayStats[mappedIdx];
+                  {/* Kennzahlen */}
+                  {rows.map((r, i) => (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: '#1E293B' }}>
+                      <Text style={{ color: '#94A3B8', fontSize: 13, flex: 1.3 }}>{r.label}</Text>
+                      <Text style={{ color: 'white', fontSize: 14, fontWeight: 'bold', flex: 1, textAlign: 'right' }}>{r.value}</Text>
+                      <Text style={{ color: r.d ? r.d.color : '#475569', fontSize: 12, flex: 1.1, textAlign: 'right' }}>{r.d ? r.d.text : '–'}</Text>
+                    </View>
+                  ))}
 
-                  if (todayStat && todayStat.rate !== null && todayStat.rate <= 60 && todayStat.count >= 3) {
-                    coachText += t("coachWeekdayWarn", { day: todayStat.label, rate: todayStat.rate });
-                  }
-                  
-                  // 3. Optimales Startfenster
-                  if (opt && opt.shortTerm) {
-                    const st = opt.shortTerm;
-                    coachText += t("coachOptimalWindow", { label: st.label, rate: st.rate });
-                    
-                    const lt = opt.longTerm;
-                    if (lt) {
-                      // Differenz in Minuten berechnen (mit Mitternachts-Korrektur)
-                      let diff = st.avgMin - lt.avgMin;
-                      if (diff > 720) diff -= 1440;
-                      if (diff < -720) diff += 1440;
-
-                      if (Math.abs(diff) <= 15) {
-                        coachText += t("coachConsistent");
-                      } else if (lt.rate > st.rate) {
-                        const direction = diff > 0 ? t("coachEarlier") : t("coachLater");
-                        coachText += t("coachHistoryBetter", { rate: lt.rate, label: lt.label, direction });
-                      } else {
-                        coachText += t("coachImproving", { label: lt.label, rate: lt.rate });
-                      }
-                    }
-                  } else {
-                    coachText = t("coachNoData");
-                  }
-
-                  // Live-Statusbericht anhängen
-                  if (isFasting) {
-                    const h = elapsed / 3600000;
-                    if (h < 4) coachText += t("coachPhaseDigestion");
-                    else if (h < 13) coachText += t("coachPhaseGlycogen");
-                    else if (h < 15) coachText += t("coachPhaseSprint");
-                    else coachText += t("coachPhaseKetosis");
-                  } else {
-                    coachText += t("coachPhaseEating");
-                  }
-                  
-                  return coachText;
-                })()}
-              </Text>
-            </View>
-          )}
+                  {/* Tage & Überstunden */}
+                  <View style={{ marginTop: 12 }}>
+                    {cur.best && <Text style={{ color: '#69F0AE', fontSize: 13, marginBottom: 4 }}>{t("reportBestDay", { day: dayName(cur.best), dur: formatHoursMinutes(cur.best.duration) })}</Text>}
+                    {cur.worst && <Text style={{ color: '#FF8A65', fontSize: 13, marginBottom: 4 }}>{t("reportWorstDay", { day: dayName(cur.worst), dur: formatHoursMinutes(cur.worst.duration) })}</Text>}
+                    <Text style={{ color: cur.overtimeReached ? '#69F0AE' : '#94A3B8', fontSize: 13 }}>
+                      {cur.overtimeReached
+                        ? t("reportOvertimeReached")
+                        : t("reportOvertimeMissed", { avg: cur.avgHrs !== null ? cur.avgHrs.toFixed(1) : '–', need: targetHours + 1, count: cur.fastCount })}
+                    </Text>
+                  </View>
+                </>)}
+              </View>
+            );
+          })()}
 
           <View style={styles.sectionDivider} />
 
@@ -2977,16 +3375,6 @@ export default function App() {
                         stats.consistencyScore >= 50 ? 'mäßig regelmäßig' : 'unregelmäßig'}
                     </Text>
                   </TouchableOpacity>
-                  <View style={styles.statGridItem}>
-                    <Text style={[styles.statGridValue, {
-                      color: stats.abortRate === 0 ? '#69F0AE' : stats.abortRate <= 10 ? '#FBBF24' : '#FF5252',
-                      fontSize: 18
-                    }]}>
-                      {stats.abortCount}
-                    </Text>
-                    <Text style={styles.statGridLabel}>{t("statsAborted")}</Text>
-                    <Text style={{ color: '#64748B', fontSize: 13, marginTop: 2 }}>{stats.abortRate}% aller Fasten</Text>
-                  </View>
                   <View style={styles.statGridItem}>
                     <Text style={[styles.statGridValue, { color: '#00E5FF', fontSize: 14, textAlign: 'center' }]}>
                       {stats.favouriteStart}
@@ -3393,18 +3781,129 @@ export default function App() {
               {collapsed.jokerLog ? <ChevronDown size={18} color="#64748B" /> : <ChevronUp size={18} color="#64748B" />}
             </TouchableOpacity>
             {!collapsed.jokerLog && (() => {
+              // ── Bestandsverlauf (Chart) ─────────────────
+              const series = getJokerBalanceSeries(12, 12);
+              const maxTotal = Math.max(1, ...series.map(b => b.total));
+              const CHART_H = 90;
+              const BAR_W = 26;
+              const todayIdx = series.findIndex(b => b.isCurrent);
+              const renderChart = () => {
+                const sel = selectedJokerBar !== null ? series[selectedJokerBar] : null;
+                return (
+                <View style={{ backgroundColor: 'rgba(148,163,184,0.06)', borderRadius: 12, padding: 12, marginBottom: 12 }}>
+                  <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: '600', marginBottom: 8 }}>{t("jokerChartTitle")}</Text>
+
+                  {/* Detail-Box (Long-Press) */}
+                  {sel && (
+                    <View style={{ backgroundColor: 'rgba(217,70,239,0.12)', borderRadius: 8, padding: 8, marginBottom: 8, borderLeftWidth: 3, borderLeftColor: '#D946EF' }}>
+                      <Text style={{ color: '#E2E8F0', fontSize: 12, fontWeight: 'bold' }}>
+                        {t("jokerChartWeekOf", { date: formatDate(sel.weekStart) })}
+                        {sel.isFuture ? ` · ${t("jokerChartForecastTag")}` : (!sel.hasData ? ` · ${t("jokerChartNoDataTag")}` : '')}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 14, marginTop: 4, flexWrap: 'wrap' }}>
+                        <Text style={{ color: '#D946EF', fontSize: 12 }}>{t("jokerChartEarned")}: {sel.earned}</Text>
+                        <Text style={{ color: '#00E5FF', fontSize: 12 }}>{t("jokerChartImported")}: {sel.imported}</Text>
+                        <Text style={{ color: '#E2E8F0', fontSize: 12, fontWeight: 'bold' }}>{t("jokerChartTotal")}: {sel.total}</Text>
+                      </View>
+                    </View>
+                  )}
+
+                  <View style={{ flexDirection: 'row' }}>
+                    {/* Y-Achse als feste Bezugsgröße */}
+                    <View style={{ width: 26, height: CHART_H + 22, justifyContent: 'flex-start' }}>
+                      <Text style={{ color: '#475569', fontSize: 9 }}>{maxTotal}</Text>
+                      <View style={{ flex: 1 }} />
+                      <Text style={{ color: '#475569', fontSize: 9, marginBottom: 18 }}>0</Text>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      ref={ref => {
+                        // Nur EINMAL initial zentrieren – sonst würde jeder Render
+                        // die Scroll-Position des Nutzers zurücksetzen.
+                        if (ref && !jokerChartScrolled.current && todayIdx > 3) {
+                          jokerChartScrolled.current = true;
+                          requestAnimationFrame(() => ref.scrollTo({ x: (todayIdx - 3) * (BAR_W + 4), animated: false }));
+                        }
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: CHART_H + 22 }}>
+                        {series.map((b, i) => {
+                          const hTotal = Math.max(2, (b.total / maxTotal) * CHART_H);
+                          const hImport = b.total > 0 ? (b.imported / b.total) * hTotal : 0;
+                          const hEarned = Math.max(0, hTotal - hImport);
+                          const dim = b.isFuture || !b.hasData;
+                          const isSel = selectedJokerBar === i;
+                          return (
+                            <TouchableOpacity
+                              key={i}
+                              activeOpacity={0.8}
+                              delayLongPress={250}
+                              onLongPress={() => setSelectedJokerBar(isSel ? null : i)}
+                              style={{ width: BAR_W, marginRight: 4, alignItems: 'center' }}
+                            >
+                              <View style={{
+                                height: CHART_H, justifyContent: 'flex-end', width: '100%',
+                                borderWidth: isSel ? 1 : 0, borderColor: '#E2E8F0', borderRadius: 4,
+                              }}>
+                                <View style={{
+                                  height: hEarned, width: '100%',
+                                  backgroundColor: '#D946EF', opacity: dim && !isSel ? 0.4 : 1,
+                                  borderTopLeftRadius: 3, borderTopRightRadius: 3,
+                                }} />
+                                <View style={{
+                                  height: hImport, width: '100%',
+                                  backgroundColor: '#00E5FF', opacity: dim && !isSel ? 0.4 : 1,
+                                }} />
+                              </View>
+                              <Text style={{
+                                color: isSel ? '#E2E8F0' : (i === todayIdx ? '#FF6D00' : '#475569'),
+                                fontSize: 8, marginTop: 4,
+                                fontWeight: (i === todayIdx || isSel) ? 'bold' : 'normal',
+                              }}>
+                                {i === todayIdx ? t("jokerChartToday") : `${b.weekStart.getDate()}.${b.weekStart.getMonth() + 1}.`}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                  </View>
+
+                  {/* Legende */}
+                  <View style={{ flexDirection: 'row', gap: 14, marginTop: 8, flexWrap: 'wrap' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: '#D946EF' }} />
+                      <Text style={{ color: '#64748B', fontSize: 10 }}>{t("jokerChartEarned")}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: '#00E5FF' }} />
+                      <Text style={{ color: '#64748B', fontSize: 10 }}>{t("jokerChartImported")}</Text>
+                    </View>
+                  </View>
+                  <Text style={{ color: '#475569', fontSize: 9, marginTop: 6 }}>{t("jokerChartHint")}</Text>
+                  <Text style={{ color: '#475569', fontSize: 9, marginTop: 2 }}>{t("jokerChartForecastNote")}</Text>
+                  {(jokerLog || []).length === 0 && (
+                    <Text style={{ color: '#475569', fontSize: 9, marginTop: 2 }}>{t("jokerChartNoHistory")}</Text>
+                  )}
+                </View>
+                );
+              };
+
               const reasonLabel = (r) => {
                 switch (r) {
                   case 'base': return t("jokerLogReasonBase");
                   case 'persistence': return t("jokerLogReasonPersistence");
                   case 'overtime': return t("jokerLogReasonOvertime");
                   case 'perfect': return t("jokerLogReasonPerfect");
+                  case 'cleanRun': return t("jokerLogReasonCleanRun");
                   case 'record': return t("jokerLogReasonRecord");
                   case 'anniversary': return t("jokerLogReasonAnniversary");
                   case 'refund': return t("jokerLogReasonRefund");
                   case 'spent': return t("jokerLogReasonSpent");
                   case 'spentImport': return t("jokerLogReasonSpentImport");
                   case 'expired': return t("jokerLogReasonExpired");
+                  case 'importDecay': return t("jokerLogReasonImportDecay");
                   default: return t("jokerLogReasonUnknown");
                 }
               };
@@ -3440,19 +3939,26 @@ export default function App() {
                   label: reasonLabel(b.reason),
                   isEarn: true,
                 }));
-              const events = [...logEvents, ...historicSpends, ...historicEarns]
+              // Zerfall des Altbestands (berechnet, wöchentlich zusammengefasst)
+              const decayEvents = getImportDecayEvents().map(e => ({
+                key: e.key, date: e.date, amount: e.amount,
+                label: reasonLabel(e.reason), isEarn: false,
+              }));
+              const events = [...logEvents, ...historicSpends, ...historicEarns, ...decayEvents]
                 .sort((a, b) => b.date - a.date)
-                .slice(0, 80);
+                .slice(0, 120);
 
               if (events.length === 0) {
                 return (
                   <View style={styles.collapsibleCard}>
+                    {renderChart()}
                     <Text style={{ color: '#64748B', fontSize: 12, textAlign: 'center' }}>{t("jokerLogEmpty")}</Text>
                   </View>
                 );
               }
               return (
                 <View style={styles.collapsibleCard}>
+                  {renderChart()}
                   {events.map(ev => {
                     const col = ev.isEarn ? '#00E676' : '#FF5252';
                     return (
@@ -3519,7 +4025,7 @@ export default function App() {
               </TouchableOpacity>
               <TouchableOpacity style={styles.statBox} onPress={() => setShowJokerInfoModal(true)}>
                 <Ticket size={24} color={jokers > 0 ? "#D946EF" : "#475569"} fill={jokers > 0 ? "#D946EF" : "transparent"} />
-                <View style={{ flex: 1 }}><Text style={styles.statLabel}>JOKER <Text style={{ color: '#64748B', fontSize: 9 }}>ⓘ</Text></Text><Text style={styles.statValue}>{jokers} <Text style={styles.statUnit}>Stk</Text></Text></View>
+                <View style={{ flex: 1 }}><Text style={styles.statLabel}>{t("homeJoker")} <Text style={{ color: '#64748B', fontSize: 9 }}>ⓘ</Text></Text><Text style={styles.statValue}>{jokers} <Text style={styles.statUnit}>{t("homePieces")}</Text></Text></View>
               </TouchableOpacity>
             </View>
 
@@ -3531,7 +4037,7 @@ export default function App() {
                   const daysLeft = Math.ceil((end - today) / 86400000);
                   Alert.alert(
                     t("vacationActiveTitle"),
-                    `Urlaub noch ${daysLeft} ${daysLeft === 1 ? 'Tag' : 'Tage'}\nEndet am ${formatDate(vacationEndDate)}\n\nDein Streak wird während des Urlaubs geschützt.`
+                    t("vacationBannerDetail", { days: daysLeft, dayWord: daysLeft === 1 ? t("daySingular") : t("dayPlural"), date: formatDate(vacationEndDate) })
                   );
                 }}
                 style={styles.vacationBanner}
@@ -3542,7 +4048,7 @@ export default function App() {
 
             {vacationMode && !isVacationActive() && (
               <View style={{ backgroundColor: 'rgba(14, 165, 233, 0.20)', padding: 6, borderRadius: 8, marginBottom: 2, width: '100%', alignItems: 'center', borderColor: 'rgba(14, 165, 233, 0.5)', borderWidth: 1 }}>
-                <Text style={{ color: '#049FE7', fontSize: 12 }}>🌴 Urlaub geplant: {formatDate(vacationStartDate)} – {formatDate(vacationEndDate)}</Text>
+                <Text style={{ color: '#049FE7', fontSize: 12 }}>{t("homeVacationPlanned", { start: formatDate(vacationStartDate), end: formatDate(vacationEndDate) })}</Text>
               </View>
             )}
 
@@ -3561,7 +4067,7 @@ export default function App() {
                 </>) : isFasting ? (<>
                   <Text style={styles.circleLabel}>{getFastingPhase(elapsed)}</Text>
                   <Text style={styles.circleTime}>{formatDuration(elapsed)}</Text>
-                  <Text style={styles.circleSub}>{t("circleGoal", { hours: targetHours })}</Text>
+                  <Text style={styles.circleSub}>{t("circleGoalAt", { hours: targetHours, time: goalAtStr })}</Text>
                 </>) : isEating ? (<>
                   <Text style={[styles.circleLabel, { color: '#00E676' }]}>{t("phaseEating")}</Text>
                   <Text style={styles.circleTime}>{formatDuration(eatingElapsed)}</Text>
@@ -3580,9 +4086,9 @@ export default function App() {
             </View>
 
             {/* Window info */}
-            {!isFasting && !isEating && !pendingJokerDate && useFixedWindow && (
+            {!isFasting && !isEating && !pendingJokerDate && useFixedWindow && !vacActive && (
               <View style={styles.windowInfo}>
-                <Text style={styles.windowInfoText}>{formatTimeOnly(windowStart)} - {formatTimeOnly(windowEnd)} Uhr</Text>
+                <Text style={styles.windowInfoText}>{t("windowRange", { start: formatTimeOnly(windowStart), end: formatTimeOnly(windowEnd) })}</Text>
                 {(notifyPre60 || notifyPre30 || notifyExact) && <Bell size={12} color="#94A3B8" style={{ marginLeft: 5 }} />}
               </View>
             )}
@@ -3593,12 +4099,12 @@ export default function App() {
                 <Ticket size={32} color="#D946EF" />
                 <Text style={{ color: '#D946EF', fontWeight: 'bold', fontSize: 17, marginTop: 12 }}>{t("jokerPendingTitle")}</Text>
                 <Text style={{ color: '#94A3B8', fontSize: 13, textAlign: 'center', marginTop: 8, lineHeight: 20 }}>
-                  Deine Serie ist für morgen gesichert.{'\n'}Der Joker wird beim nächsten App-Start automatisch eingelöst.
+                  {t("jokerPendingDesc")}
                 </Text>
                 <TouchableOpacity
                   onPress={() => Alert.alert(t("alertDiscardJokerTitle"), t("alertDiscardJokerMsg"), [
-                    { text: "Behalten", style: "cancel" },
-                    { text: "Verwerfen", style: "destructive", onPress: () => setPendingJokerDate(null) }
+                    { text: t("btnKeep"), style: "cancel" },
+                    { text: t("btnDiscard"), style: "destructive", onPress: () => setPendingJokerDate(null) }
                   ])}
                   style={{ marginTop: 14, padding: 8 }}
                 >
@@ -3628,14 +4134,14 @@ export default function App() {
                   <Text style={[styles.mainBtnText, { color: '#FF5252' }]}>{t("btnStopFasting")}</Text>
                 </TouchableOpacity>
               ) : (
-                <TouchableOpacity onPress={isEating ? confirmEndEat : handleStartFastPress} style={[styles.mainBtn, styles.btnStart]}>
+                <TouchableOpacity onPress={(isEating && !vacActive) ? confirmEndEat : handleStartFastPress} style={[styles.mainBtn, styles.btnStart]}>
                   <Play size={24} color="white" fill="white" />
                   <Text style={[styles.mainBtnText, { color: 'white' }]}>{t("btnStartFasting")}</Text>
                 </TouchableOpacity>
               )}
 
               {/* Manual eating start when idle */}
-              {!isFasting && !isEating && (
+              {!isFasting && !isEating && !vacActive && (
                 <TouchableOpacity onPress={() => { setIsEating(true); setEatingStartTime(new Date()); }} style={[styles.mainBtn, styles.btnEating, { width: '80%', marginBottom: 10 }]}>
                   <UtensilsCrossed size={20} color="#00E676" />
                   <Text style={[styles.mainBtnText, { color: '#00E676', fontSize: 14 }]}>{t("btnStartEating")}</Text>
@@ -3755,10 +4261,10 @@ export default function App() {
                             : t("bonusOvertimeTextMinus", { delta: Math.abs(bp.overtime.delta).toFixed(1) })}
                       </Text>
                     </Row>
-                    {/* Perfekte Woche */}
-                    <Row color="#00E676" head={t("bonusPerfectHead")} pct={bp.perfect.pct}>
+                    {/* 7-Tage-Lauf ohne Joker */}
+                    <Row color="#00E676" head={t("bonusCleanRunHead")} pct={bp.cleanRun.pct}>
                       <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 18 }}>
-                        {bp.perfect.possible ? t("bonusPerfectText", { done: bp.perfect.done }) : t("bonusPerfectBroken")}
+                        {t("bonusCleanRunText", { done: bp.cleanRun.done, left: bp.cleanRun.left })}
                       </Text>
                     </Row>
                     {/* Rekord */}
@@ -4027,7 +4533,7 @@ export default function App() {
                 }}
                 style={[styles.modalBtnSave, { backgroundColor: '#FF1744' }]}
               >
-                <Text style={styles.btnText}>Setzen</Text>
+                <Text style={styles.btnText}>{t("btnSet")}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -4105,7 +4611,7 @@ const styles = StyleSheet.create({
   timerContainer: { alignItems: 'center', paddingHorizontal: 20 },
   circleContainer: { position: 'relative', marginVertical: 14, alignItems: 'center', justifyContent: 'center' },
   circleTextContainer: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  circleLabel: { color: '#94A3B8', fontSize: 12, textTransform: 'uppercase', letterSpacing: 3, marginBottom: 5 },
+  circleLabel: { color: '#94A3B8', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.667, marginBottom: 5 },
   circleTime: { color: 'white', fontSize: 42, fontWeight: 'bold', fontVariant: ['tabular-nums'] },
   circleSub: { color: '#FF8A65', fontSize: 14, marginTop: 5 },
   targetContainer: { width: '100%', backgroundColor: '#1E293B', borderRadius: 24, padding: 16, marginBottom: 18, borderColor: '#334155', borderWidth: 1 },

@@ -94,7 +94,7 @@ android {
         minSdk = rootProject.ext.minSdkVersion
         targetSdk = rootProject.ext.targetSdkVersion
         versionCode = Integer.parseInt(new Date().format("yyyyMMdd"))
-        versionName = "2.1.0_" + new Date().format("yyyyMMdd_HHmm")
+        versionName = "3.0.0_" + new Date().format("yyyyMMdd_HHmm")
 
         buildConfigField("String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\"")
     }
