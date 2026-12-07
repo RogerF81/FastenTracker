@@ -1,6 +1,6 @@
 // @ts-nocheck
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, ScrollView, FlatList, TextInput, KeyboardAvoidingView, AppState, Image, StatusBar, Alert, Platform, Switch, BackHandler, ToastAndroid, Modal } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Pressable, Animated, ScrollView, FlatList, TextInput, KeyboardAvoidingView, AppState, Image, StatusBar, Alert, Platform, Switch, BackHandler, ToastAndroid, Modal } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Circle } from 'react-native-svg';
@@ -18,6 +18,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Localization from 'expo-localization';
 import { I18n } from 'i18n-js';
 import i18n, { t, currentLang } from './translations';
+const LOCALE = currentLang === 'de' ? 'de-DE' : 'en-GB';
 import { syncLastMeals } from '../../lib/healthConnectSync';
 
 // --- CONFIG ---
@@ -29,7 +30,7 @@ const isExpoGo = Constants.executionEnvironment === 'storeClient';
 const ANDROID_CHANNEL_ID = 'fasten-tracker-reminders';
 
 // --- DYNAMISCHE VERSIONIERUNG (Android Studio / Bare Workflow) ---
-let appVer = '3.0.0';
+let appVer = '3.1.0';
 let buildNum = '1';
 
 try {
@@ -42,7 +43,7 @@ try {
   const appBuildNative = typeof Application !== 'undefined' ? Application.nativeBuildVersion : null;
 
   // Bevorzuge DeviceInfo, dann Application, dann Constants
-  const rawAppVer = diVer || appVerNative || Constants?.nativeAppVersion || '3.0.0';
+  const rawAppVer = diVer || appVerNative || Constants?.nativeAppVersion || '3.1.0';
   const rawBuildNum = diBuild || appBuildNative || Constants?.nativeBuildVersion || '1';
 
   appVer = String(rawAppVer);
@@ -61,7 +62,7 @@ try {
   }
 } catch (error) {
   // Stiller Fallback, falls die Native Brücke fehlt
-  console.log("Konnte native Version nicht lesen", error);
+  console.log("Could not read native version", error);
 }
 
 // Die finale Variable im gewünschten Format: "vx.x.x Build yyyyMMdd"
@@ -69,87 +70,84 @@ const APP_VERSION = `v${appVer} Build ${buildNum}`;
 const SCHEMA_VERSION = 2; // v2: jokers no longer persisted (derived from batches+import)
 
 // --- WHEEL PICKER ---
-const WheelColumn = ({ values, selected, onChange, label, width = 56 }) => {
-  const ITEM_H = 44;
-  const VISIBLE = 5;
-  const listRef = useRef(null);
+// Robust gegen Android-Eigenheiten:
+//  · ScrollView statt FlatList (max. 60 Einträge, keine Virtualisierung nötig)
+//  · Übernahme erst, wenn das Scrollen 150 ms lang ruht (Debounce) – onMomentumScrollEnd feuert
+//    auf Android nicht zuverlässig; früher blieb das Rad dann im "scrollt noch"-Zustand hängen
+//  · kein erneutes Animieren, wenn bereits exakt eingerastet (verhindert Endlos-Korrekturen)
+const WHEEL_ITEM_H = 44;
+const WHEEL_VISIBLE = 5;
+
+const WheelColumn = React.memo(({ values, selected, onChange, label, width = 56 }) => {
+  const scrollRef = useRef(null);
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState('');
-  const isScrolling = useRef(false);
-  const pendingIndex = useRef(-1);
+  const interacting = useRef(false);
+  const settleTimer = useRef(null);
+  const lastOffset = useRef(0);
+  const committed = useRef(selected);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  const selectedIndex = values.indexOf(selected);
+  const clampIdx = (idx) => Math.max(0, Math.min(values.length - 1, idx));
+  const selectedIndex = Math.max(0, values.indexOf(selected));
 
-  const scrollToIndex = (idx, animated = true) => {
-    const clamped = Math.max(0, Math.min(values.length - 1, idx));
-    listRef.current?.scrollToOffset({ offset: clamped * ITEM_H, animated });
+  const scrollToIndex = (idx, animated) => {
+    const y = clampIdx(idx) * WHEEL_ITEM_H;
+    lastOffset.current = y;
+    scrollRef.current?.scrollTo({ y, animated });
   };
 
+  // Externe Änderungen (z. B. "Jetzt", Tag-Korrektur bei Monatswechsel) übernehmen – aber nie während der Nutzer dreht
   useEffect(() => {
-    setTimeout(() => scrollToIndex(selectedIndex, false), 80);
-  }, []);
+    committed.current = selected;
+    if (!interacting.current) scrollToIndex(selectedIndex, false);
+  }, [selected, values.length]);
 
-  useEffect(() => {
-    if (!isScrolling.current && selectedIndex >= 0) {
-      scrollToIndex(selectedIndex, false);
-    }
-  }, [selected]);
+  useEffect(() => () => clearTimeout(settleTimer.current), []);
 
-  const snapToOffset = (offsetY) => {
-    const idx = Math.max(0, Math.min(values.length - 1, Math.round(offsetY / ITEM_H)));
-    if (pendingIndex.current !== idx) {
-      pendingIndex.current = idx;
-      onChange(values[idx]);
+  const commit = () => {
+    clearTimeout(settleTimer.current);
+    interacting.current = false;
+    const idx = clampIdx(Math.round(lastOffset.current / WHEEL_ITEM_H));
+    if (Math.abs(lastOffset.current - idx * WHEEL_ITEM_H) > 1) scrollToIndex(idx, true);
+    const v = values[idx];
+    if (v !== committed.current) {
+      committed.current = v;
+      onChangeRef.current(v);
     }
-    scrollToIndex(idx, true);
-    isScrolling.current = false;
   };
+  const scheduleCommit = () => {
+    clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(commit, 150);
+  };
+  const startInteraction = () => { interacting.current = true; clearTimeout(settleTimer.current); };
 
   const handleEditConfirm = (value) => {
     const v = (value ?? draft).toString().trim();
     const padded = v.padStart(2, '0');
     const match = values.includes(padded) ? padded : values.includes(v) ? v : null;
     if (match) {
-      const idx = values.indexOf(match);
-      onChange(match);
-      setTimeout(() => scrollToIndex(idx, true), 50);
+      committed.current = match;
+      onChangeRef.current(match);
+      setTimeout(() => scrollToIndex(values.indexOf(match), true), 50);
     }
     setIsEditing(false);
     setDraft('');
   };
 
-  const renderItem = ({ item }) => {
-    const isSelected = item === selected;
-    return (
-      <TouchableOpacity
-        activeOpacity={0.7}
-        onPress={() => {
-          if (isSelected) { setDraft(item); setIsEditing(true); }
-          else { const idx = values.indexOf(item); scrollToIndex(idx); onChange(item); }
-        }}
-        style={{ height: ITEM_H, justifyContent: 'center', alignItems: 'center', width }}
-      >
-        <Text style={{
-          color: isSelected ? 'white' : '#64748B',
-          fontSize: isSelected ? 22 : 17,
-          fontWeight: isSelected ? 'bold' : 'normal',
-        }}>{item}</Text>
-      </TouchableOpacity>
-    );
-  };
-
   return (
     <View style={{ alignItems: 'center', width }}>
       {label && <Text style={{ color: '#64748B', fontSize: 10, fontWeight: '600', marginBottom: 4 }}>{label}</Text>}
-      <View style={{ height: ITEM_H * VISIBLE, overflow: 'hidden', position: 'relative' }}>
+      <View style={{ height: WHEEL_ITEM_H * WHEEL_VISIBLE, overflow: 'hidden', position: 'relative' }}>
         {/* highlight bar */}
-        <View pointerEvents="none" style={{ position: 'absolute', top: ITEM_H * 2, height: ITEM_H, left: 0, right: 0, backgroundColor: 'rgba(249,115,22,0.12)', borderRadius: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#FF6D00', zIndex: 3 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', top: WHEEL_ITEM_H * 2, height: WHEEL_ITEM_H, left: 0, right: 0, backgroundColor: 'rgba(249,115,22,0.12)', borderRadius: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#FF6D00', zIndex: 3 }} />
 
         {/* inline text input */}
         {isEditing && (
-          <View pointerEvents="box-none" style={{ position: 'absolute', top: ITEM_H * 2, height: ITEM_H, left: 0, right: 0, zIndex: 4, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1E293B', borderRadius: 8 }}>
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: WHEEL_ITEM_H * 2, height: WHEEL_ITEM_H, left: 0, right: 0, zIndex: 4, justifyContent: 'center', alignItems: 'center', backgroundColor: '#1E293B', borderRadius: 8 }}>
             <TextInput
-              style={{ color: '#FF6D00', fontSize: 22, fontWeight: 'bold', textAlign: 'center', width: '100%', height: ITEM_H }}
+              style={{ color: '#FF6D00', fontSize: 22, fontWeight: 'bold', textAlign: 'center', width: '100%', height: WHEEL_ITEM_H }}
               value={draft}
               onChangeText={setDraft}
               onSubmitEditing={() => handleEditConfirm(draft)}
@@ -164,68 +162,153 @@ const WheelColumn = ({ values, selected, onChange, label, width = 56 }) => {
           </View>
         )}
 
-        <FlatList
-          ref={listRef}
-          data={values}
-          keyExtractor={v => v}
-          renderItem={renderItem}
-          getItemLayout={(_, index) => ({ length: ITEM_H, offset: ITEM_H * index, index })}
+        <ScrollView
+          ref={scrollRef}
           showsVerticalScrollIndicator={false}
-          snapToInterval={ITEM_H}
-          decelerationRate={Platform.OS === 'android' ? 0.9 : 'fast'}
-          contentContainerStyle={{ paddingVertical: ITEM_H * 2 }}
+          snapToInterval={WHEEL_ITEM_H}
+          decelerationRate="normal"
+          contentContainerStyle={{ paddingVertical: WHEEL_ITEM_H * 2 }}
+          contentOffset={{ x: 0, y: selectedIndex * WHEEL_ITEM_H }}
+          onLayout={() => scrollToIndex(selectedIndex, false)}
           scrollEnabled={!isEditing}
           scrollEventThrottle={16}
           nestedScrollEnabled
-          onScrollBeginDrag={() => { isScrolling.current = true; pendingIndex.current = -1; }}
-          onMomentumScrollEnd={e => snapToOffset(e.nativeEvent.contentOffset.y)}
-          onScrollEndDrag={e => {
-            const vel = e.nativeEvent.velocity?.y ?? 0;
-            if (Math.abs(vel) < 0.5) snapToOffset(e.nativeEvent.contentOffset.y);
+          overScrollMode="never"
+          onScrollBeginDrag={startInteraction}
+          onMomentumScrollBegin={startInteraction}
+          onScroll={e => {
+            lastOffset.current = e.nativeEvent.contentOffset.y;
+            if (interacting.current) scheduleCommit();
           }}
-          initialNumToRender={VISIBLE + 4}
-          maxToRenderPerBatch={10}
-          windowSize={5}
-        />
+          onScrollEndDrag={e => { lastOffset.current = e.nativeEvent.contentOffset.y; scheduleCommit(); }}
+          onMomentumScrollEnd={e => { lastOffset.current = e.nativeEvent.contentOffset.y; commit(); }}
+        >
+          {values.map((item, idx) => {
+            const isSelected = item === selected;
+            return (
+              <TouchableOpacity
+                key={item}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (isSelected) { setDraft(item); setIsEditing(true); }
+                  else { scrollToIndex(idx, true); committed.current = item; onChangeRef.current(item); }
+                }}
+                style={{ height: WHEEL_ITEM_H, justifyContent: 'center', alignItems: 'center', width }}
+              >
+                <Text style={{
+                  color: isSelected ? 'white' : '#64748B',
+                  fontSize: isSelected ? 22 : 17,
+                  fontWeight: isSelected ? 'bold' : 'normal',
+                }}>{item}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
     </View>
   );
-};
+});
 
 const pad = (n) => n.toString().padStart(2, '0');
 const range = (from, to, fmt = (n) => pad(n)) => Array.from({ length: to - from + 1 }, (_, i) => fmt(from + i));
+const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
+const PICKER_MONTHS = range(1, 12);
+const PICKER_YEARS  = range(2020, 2035, (n) => n.toString());
+const PICKER_HOURS  = range(0, 23);
+const PICKER_MINS   = range(0, 59);
 
-const DateTimePicker = ({ date, setDate, mode = 'datetime' }) => {
-  const days   = range(1, 31);
-  const months = range(1, 12);
-  const years  = range(2020, 2035, (n) => n.toString());
-  const hours  = range(0, 23);
-  const mins   = range(0, 59);
+// React.memo: die App rendert wegen der Timer jede Sekunde neu – der Picker nur, wenn sich sein Datum ändert.
+const DateTimePicker = React.memo(({ date, setDate, mode = 'datetime' }) => {
+  const y = date.getFullYear(); const m = date.getMonth();
+  const days = useMemo(() => range(1, daysInMonth(y, m)), [y, m]);
 
-  const set = (field, val) => {
-    const d = new Date(date);
-    if (field === 'date')   d.setDate(parseInt(val));
-    if (field === 'month')  d.setMonth(parseInt(val) - 1);
-    if (field === 'year')   d.setFullYear(parseInt(val));
-    if (field === 'hour')   d.setHours(parseInt(val));
-    if (field === 'minute') d.setMinutes(parseInt(val));
-    setDate(d);
-  };
+  // Funktionales Update: zwei schnell nacheinander gedrehte Räder überschreiben sich nicht mehr gegenseitig.
+  // Tag wird bei Monats-/Jahreswechsel begrenzt (31.01. → Februar = 28./29.02. statt 03.03.).
+  const set = useCallback((field, val) => {
+    const n = parseInt(val, 10);
+    setDate(prev => {
+      const d = new Date(prev);
+      if (field === 'date') d.setDate(Math.min(n, daysInMonth(d.getFullYear(), d.getMonth())));
+      if (field === 'month' || field === 'year') {
+        const day = d.getDate();
+        d.setDate(1);
+        if (field === 'month') d.setMonth(n - 1); else d.setFullYear(n);
+        d.setDate(Math.min(day, daysInMonth(d.getFullYear(), d.getMonth())));
+      }
+      if (field === 'hour') d.setHours(n);
+      if (field === 'minute') d.setMinutes(n);
+      d.setSeconds(0, 0);
+      return d;
+    });
+  }, [setDate]);
+
+  const setNow = () => { const now = new Date(); now.setSeconds(0, 0); setDate(now); };
+  const sep = (c) => <Text style={{ color: '#64748B', fontSize: 18, marginBottom: 22, fontWeight: 'bold' }}>{c}</Text>;
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2 }}>
-      {mode === 'datetime' && (<>
-        <WheelColumn values={days}   selected={pad(date.getDate())}          onChange={v => set('date', v)}  label={t("wheelDay")}  />
-        <Text style={{ color: '#64748B', fontSize: 18, marginBottom: 22, fontWeight: 'bold' }}>.</Text>
-        <WheelColumn values={months} selected={pad(date.getMonth() + 1)}     onChange={v => set('month', v)} label={t("wheelMonth")}  />
-        <Text style={{ color: '#64748B', fontSize: 18, marginBottom: 22, fontWeight: 'bold' }}>.</Text>
-        <WheelColumn values={years}  selected={date.getFullYear().toString()} onChange={v => set('year', v)}  label={t("wheelYear")} width={68} />
-        <View style={{ width: 12 }} />
-      </>)}
-      <WheelColumn values={hours} selected={pad(date.getHours())}   onChange={v => set('hour', v)}   label={t("wheelHour")} />
-      <Text style={{ color: '#64748B', fontSize: 18, marginBottom: 22, fontWeight: 'bold' }}>:</Text>
-      <WheelColumn values={mins}  selected={pad(date.getMinutes())} onChange={v => set('minute', v)} label={t("wheelMinute")} />
+    <View style={{ alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2 }}>
+        {mode === 'datetime' && (<>
+          <WheelColumn values={days}          selected={pad(date.getDate())}      onChange={v => set('date', v)}  label={t("wheelDay")} />
+          {sep('.')}
+          <WheelColumn values={PICKER_MONTHS} selected={pad(m + 1)}               onChange={v => set('month', v)} label={t("wheelMonth")} />
+          {sep('.')}
+          <WheelColumn values={PICKER_YEARS}  selected={y.toString()}             onChange={v => set('year', v)}  label={t("wheelYear")} width={68} />
+          <View style={{ width: 12 }} />
+        </>)}
+        <WheelColumn values={PICKER_HOURS} selected={pad(date.getHours())}   onChange={v => set('hour', v)}   label={t("wheelHour")} />
+        {sep(':')}
+        <WheelColumn values={PICKER_MINS}  selected={pad(date.getMinutes())} onChange={v => set('minute', v)} label={t("wheelMinute")} />
+      </View>
+      <TouchableOpacity onPress={setNow} activeOpacity={0.7}
+        style={{ marginTop: 10, paddingVertical: 6, paddingHorizontal: 18, borderRadius: 16, borderWidth: 1, borderColor: '#FF6D00', backgroundColor: 'rgba(255,109,0,0.10)' }}>
+        <Text style={{ color: '#FF6D00', fontWeight: 'bold', fontSize: 13 }}>{mode === 'time' ? t("pickerNowTime") : t("pickerNow")}</Text>
+      </TouchableOpacity>
     </View>
+  );
+});
+
+// --- ZIEL-TOLERANZ & GNADENFRIST (feste Minuten statt Prozent) ---
+// · bis 10 Min. unter dem Ziel  → zählt als voll erreicht (verbraucht nichts)
+// · bis 60 Min. unter dem Ziel  → Gnadenfrist (max. 1× pro Woche)
+const FULL_TOLERANCE_MIN = 10;
+const GRACE_WINDOW_MIN = 60;
+const classifyFast = (durationMs, targetHours) => {
+  const shortMin = targetHours * 60 - durationMs / 60000;
+  const reached = shortMin <= FULL_TOLERANCE_MIN;
+  const nearMiss = !reached && shortMin <= GRACE_WINDOW_MIN;
+  return { reached, nearMiss };
+};
+
+// --- NAVIGATION BAR ITEM (an Material 3 Expressive angelehnt) ---
+// Aktiver Tab: tonale Pille hinter dem Icon, die per Feder-Animation aus der Mitte aufzieht;
+// Icon wird gefüllt, Label fett. Ripple (State-Layer) beim Tippen.
+const NAV_INDICATOR_BG = '#4A2C17';   // tonaler Container zu #FF6D00 (deckend statt halbtransparent)
+const NAV_ON_INDICATOR = '#FFDCC7';   // Icon-Farbe auf dem Indikator
+const NavBarItem = ({ active, label, Icon, onPress }) => {
+  const anim = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(anim, { toValue: active ? 1 : 0, useNativeDriver: true, damping: 14, stiffness: 220, mass: 0.8 }).start();
+  }, [active]);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      android_ripple={{ color: 'rgba(255,220,199,0.12)', borderless: true, radius: 36 }}
+      style={{ flex: 1, alignItems: 'center', paddingTop: 12, paddingBottom: 4, minHeight: 64 }}
+    >
+      <View style={{ width: 64, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View style={{
+          position: 'absolute', top: 0, left: 0, width: 64, height: 32, borderRadius: 16,
+          backgroundColor: NAV_INDICATOR_BG,
+          opacity: anim,
+          transform: [{ scaleX: anim.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+        }} />
+        <Icon size={24} color={active ? NAV_ON_INDICATOR : '#94A3B8'} fill={active ? NAV_ON_INDICATOR : 'none'} strokeWidth={active ? 2.2 : 1.8} />
+      </View>
+      <Text style={{ marginTop: 4, fontSize: 12, letterSpacing: 0.3, color: active ? '#F1F5F9' : '#94A3B8', fontWeight: active ? '700' : '500' }}>{label}</Text>
+    </Pressable>
   );
 };
 
@@ -454,6 +537,8 @@ export default function App() {
   const [notifyPre30, setNotifyPre30] = useState(true);
   const [notifyExact, setNotifyExact] = useState(true);
   const [migrationDone, setMigrationDone] = useState(false);
+  const [fastingOriginDate, setFastingOriginDate] = useState(null); // Beginn des Intervallfastens (YYYY-MM-DD), Basis für Streak-Korrektur
+  const [hcSyncEnabled, setHcSyncEnabled] = useState(false); // Fastenbeginn als letzte Mahlzeit nach Health Connect schreiben
 
   // Gamification
   const [streak, setStreak] = useState(0);
@@ -515,7 +600,7 @@ export default function App() {
   const [streakCorrectionValue, setStreakCorrectionValue] = useState('');
   const [chartPeriod, setChartPeriod] = useState('week'); // 'week' | 'month' | 'year' | 'all'
 
-  // Auto CSV Export
+  // Backup-Erinnerung (früher Auto-CSV-Export)
   const [autoExportEnabled, setAutoExportEnabled] = useState(false);
   const [autoExportDay, setAutoExportDay] = useState(0); // 0=So, 1=Mo … 6=Sa
   const [autoExportHour, setAutoExportHour] = useState(19);
@@ -572,7 +657,7 @@ export default function App() {
     try {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
-          name: 'Fasten Tracker Erinnerungen',
+          name: t("notifChannelName"),
           importance: Notifications.AndroidImportance.HIGH,
           vibrationPattern: [0, 500, 200, 500],
           lightColor: '#FF6D00',
@@ -596,7 +681,7 @@ export default function App() {
   const sendTestNotification = async () => {
     try {
       await Notifications.scheduleNotificationAsync({
-        content: makeNotifContent(t("notifTestTitle"), "Kanal ist aktiv."),
+        content: makeNotifContent(t("notifTestTitle"), t("notifTestBody")),
         trigger: null,
       });
       Alert.alert(t("alertSentTitle"), t("alertSentMsg"));
@@ -715,38 +800,12 @@ export default function App() {
       const filename = `fastentracker_backup_${date}.json`;
       const path = `${FileSystem.cacheDirectory}${filename}`;
       await FileSystem.writeAsStringAsync(path, json, { encoding: 'utf8' });
-      await Sharing.shareAsync(path, { mimeType: 'application/json', dialogTitle: 'Backup speichern' });
+      await Sharing.shareAsync(path, { mimeType: 'application/json', dialogTitle: t("backupDialogTitle") });
     } catch (e) {
-      Alert.alert('Fehler', 'Export fehlgeschlagen: ' + e.message);
+      Alert.alert(t("alertErrorTitle"), t("backupExportFailed", { msg: e.message }));
     }
   };
 
-  const handleExportCSV = async () => {
-    try {
-      const rows = ['Datum,Wochentag,Startzeit,Endzeit,Dauer_h,Ziel_h,Ziel_erreicht,Gnadenfrist,Joker'];
-      const dayNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-      const sorted = [...fastingHistory].sort((a, b) => new Date(a.start) - new Date(b.start));
-      sorted.forEach(e => {
-        const start = new Date(e.start);
-        const end = new Date(e.end);
-        const date = start.toLocaleDateString('sv-SE');
-        const weekday = dayNames[start.getDay()];
-        const startStr = start.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        const endStr = end.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        const dur = e.type === 'joker' ? '' : (e.duration / 3600000).toFixed(2);
-        const isJoker = e.type === 'joker';
-        rows.push(`${date},${weekday},${startStr},${endStr},${dur},${isJoker ? '' : targetHours},${e.targetReached ? 'ja' : 'nein'},${e.usedGrace ? 'ja' : 'nein'},${isJoker ? 'ja' : 'nein'}`);
-      });
-      const csv = rows.join('\n');
-      const date = new Date().toISOString().slice(0, 10);
-      const filename = `fastentracker.csv`;
-      const path = `${FileSystem.cacheDirectory}${filename}`;
-      await FileSystem.writeAsStringAsync(path, csv, { encoding: 'utf8' });
-      await Sharing.shareAsync(path, { mimeType: 'text/csv', dialogTitle: 'CSV für Gemini exportieren' });
-    } catch (e) {
-      Alert.alert('Fehler', 'CSV-Export fehlgeschlagen: ' + e.message);
-    }
-  };
 
   // Schedule weekly auto-export notification
   // Strategie: Primär WEEKLY-Trigger (robuster auf Android 12+, kein exakter Alarm nötig).
@@ -765,7 +824,7 @@ export default function App() {
     if (!enabled) return;
 
     const exportContent = {
-      ...makeNotifContent('📊 CSV-Export bereit', 'Tippen um CSV automatisch zu exportieren.'),
+      ...makeNotifContent(t("backupNotifTitle"), t("backupNotifBody")),
       data: { type: 'auto_csv_export' },
     };
 
@@ -821,27 +880,32 @@ export default function App() {
       if (result.canceled || !result.assets?.[0]) return;
       const content = await FileSystem.readAsStringAsync(result.assets[0].uri, { encoding: 'utf8' });
       const parsed = JSON.parse(content);
+      // Nur echte FastenTracker-Backups zulassen – sonst würde AsyncStorage.clear() alles löschen und Unsinn einspielen
+      if (!parsed || typeof parsed !== 'object' || typeof parsed['fastingState_apk_v1'] !== 'string') {
+        Alert.alert(t("alertErrorTitle"), t("restoreInvalidFile"));
+        return;
+      }
       Alert.alert(
-        'Achtung ⚠️',
-        'Alle aktuellen Daten werden durch das Backup überschrieben. Fortfahren?',
+        t("restoreConfirmTitle"),
+        t("restoreConfirmMsg"),
         [
-          { text: 'Abbrechen', style: 'cancel' },
-          { text: 'Wiederherstellen', style: 'destructive', onPress: async () => {
+          { text: t("btnCancel"), style: 'cancel' },
+          { text: t("restoreBtn"), style: 'destructive', onPress: async () => {
             try {
               await AsyncStorage.clear();
-              const pairs = Object.entries(parsed).map(([k, v]) => [k, String(v)]);
+              const pairs = Object.entries(parsed).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, String(v)]);
               await AsyncStorage.multiSet(pairs);
               setShowBackupModal(false);
               await loadData();
-              Alert.alert('Erfolg ✓', 'Daten erfolgreich wiederhergestellt!');
+              Alert.alert(t("restoreSuccessTitle"), t("restoreSuccessMsg"));
             } catch (e) {
-              Alert.alert('Fehler', 'Wiederherstellung fehlgeschlagen: ' + e.message);
+              Alert.alert(t("alertErrorTitle"), t("restoreFailed", { msg: e.message }));
             }
           }},
         ]
       );
     } catch (e) {
-      Alert.alert('Fehler', 'Import fehlgeschlagen: ' + e.message);
+      Alert.alert(t("alertErrorTitle"), t("restoreFailed", { msg: e.message }));
     }
   };
 
@@ -851,34 +915,39 @@ export default function App() {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     const exportNotifs = scheduled.filter(n => n.content.data?.type === 'auto_csv_export');
     const otherNotifs = scheduled.filter(n => n.content.data?.type !== 'auto_csv_export');
-    let msg = `Berechtigung: ${settings.status}\nKanal: ${ANDROID_CHANNEL_ID}\nFestes Fenster: ${useFixedWindow ? 'JA' : 'NEIN'}\nFasten aktiv: ${isFasting ? 'JA' : 'NEIN'}\nEssen aktiv: ${isEating ? 'JA' : 'NEIN'}\nGeplant: ${scheduled.length} (${exportNotifs.length} Export, ${otherNotifs.length} Timer)\n\n`;
+    const yn = (v) => v ? t("diagYes") : t("diagNo");
+    let msg = t("diagHeader", {
+      perm: settings.status, channel: ANDROID_CHANNEL_ID, fixed: yn(useFixedWindow),
+      fasting: yn(isFasting), eating: yn(isEating),
+      total: scheduled.length, exp: exportNotifs.length, other: otherNotifs.length,
+    }) + '\n\n';
 
     const formatTrigger = (n) => {
-      const t = n.trigger;
-      if (!t) return 'sofort';
-      if (t.type === 'weekly') {
-        const days = ['', 'So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-        return `${days[t.weekday] || '?'} ${String(t.hour).padStart(2,'0')}:${String(t.minute).padStart(2,'0')} (wöchentlich)`;
+      const tr = n.trigger;
+      if (!tr) return t("diagImmediate");
+      if (tr.type === 'weekly') {
+        const days = t("weekdaysShort").split(',');
+        return t("diagWeekly", { day: days[(tr.weekday || 1) - 1] || '?', time: `${String(tr.hour).padStart(2,'0')}:${String(tr.minute).padStart(2,'0')}` });
       }
-      if (t.seconds) return new Date(Date.now() + t.seconds * 1000).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-      return 'Unbekannt';
+      if (tr.seconds) return new Date(Date.now() + tr.seconds * 1000).toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+      return t("diagUnknown");
     };
 
     if (exportNotifs.length > 0) {
-      msg += '📊 Auto-Export:\n';
+      msg += t("diagAutoExport") + '\n';
       exportNotifs.forEach((n, i) => { msg += `  ${i+1}. ${formatTrigger(n)}\n`; });
       msg += '\n';
     }
 
     if (otherNotifs.length > 0) {
       otherNotifs.sort((a, b) => (a.trigger?.seconds || 0) - (b.trigger?.seconds || 0));
-      msg += '⏰ Nächste Timer:\n';
+      msg += t("diagNextTimers") + '\n';
       otherNotifs.slice(0, 4).forEach((n, i) => {
         msg += `  ${i+1}. ${n.content.title}\n     ➜ ${formatTrigger(n)}\n`;
       });
     }
 
-    if (scheduled.length === 0) msg += "Keine Erinnerungen aktiv.";
+    if (scheduled.length === 0) msg += t("diagNone");
     Alert.alert(t("alertDiagTitle"), msg);
   };
 
@@ -986,6 +1055,11 @@ export default function App() {
         }
         setNotifyExact(p.notifyExact !== undefined ? p.notifyExact : true);
         setMigrationDone(p.migrationDone || false);
+        // Ältere Datenstände: Fastenbeginn aus laufendem Streak ableiten (einmalig, wird dann gespeichert)
+        if (p.fastingOriginDate) setFastingOriginDate(p.fastingOriginDate);
+        else if ((p.streak || 0) > 0) { const o = new Date(); o.setDate(o.getDate() - p.streak); setFastingOriginDate(getLocalYYYYMMDD(o)); }
+        // Bestehende Installationen behalten den Health-Connect-Abgleich, neue starten ohne
+        setHcSyncEnabled(p.hcSyncEnabled ?? true);
         setLastGraceDate(p.lastGraceDate || null);
         setLastBonusWeek(p.lastBonusWeek || null);
         setCleanRunMarker(p.cleanRunMarker);
@@ -1039,7 +1113,7 @@ export default function App() {
         vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
         windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
         autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, cleanRunMarker, lastAnniversaryYear, jokerLog, ...overrides
+        migrationDone, lastGraceDate, pendingJokerDate, lastBonusWeek, cleanRunMarker, lastAnniversaryYear, jokerLog, fastingOriginDate, hcSyncEnabled, ...overrides
       }));
     } catch (e) {}
   };
@@ -1052,15 +1126,15 @@ export default function App() {
     vacationMode, vacationStartDate, vacationEndDate, vacationsUsedThisYear,
     windowStart, windowEnd, useFixedWindow, notifyPre60, notifyPre30, notifyExact,
     autoExportEnabled, autoExportDay, autoExportHour, autoExportMinute,
-    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, cleanRunMarker, lastAnniversaryYear, jokerLog, isLoaded]);
+    migrationDone, lastGraceDate, fastingHistory, pendingJokerDate, lastBonusWeek, cleanRunMarker, lastAnniversaryYear, jokerLog, fastingOriginDate, hcSyncEnabled, isLoaded]);
 
   // Fastenbeginn als "letzte Mahlzeit" nach Health Connect (für OmniHealth).
   // 5 s entprellt, damit Bearbeitungen in mehreren Schritten nur einen Abgleich auslösen.
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || !hcSyncEnabled) return;
     const timer = setTimeout(() => { syncLastMeals(fastingHistory, isFasting, startTime); }, 5000);
     return () => clearTimeout(timer);
-  }, [fastingHistory, isFasting, startTime, isLoaded]);
+  }, [fastingHistory, isFasting, startTime, isLoaded, hcSyncEnabled]);
 
   // Fasting timer tick
   useEffect(() => {
@@ -1166,10 +1240,11 @@ export default function App() {
   }, [isLoaded]);
 
   // --- FIX: Kugelsicherer Listener ohne Dependencies ---
-  // Ref-basierter Listener: hält immer die aktuelle Version von handleExportCSV
-  const handleExportCSVRef = useRef(handleExportCSV);
+  // Ref-basierter Listener: hält immer die aktuelle Version von handleExportData
+  // (Typ 'auto_csv_export' bleibt als interner Bezeichner, damit bereits geplante Erinnerungen weiter funktionieren)
+  const handleExportDataRef = useRef(handleExportData);
   useEffect(() => {
-    handleExportCSVRef.current = handleExportCSV;
+    handleExportDataRef.current = handleExportData;
   });
 
   useEffect(() => {
@@ -1186,7 +1261,7 @@ export default function App() {
         await AsyncStorage.setItem('lastHandledNotifResponse', key);
       } catch (e) {}
       if (type === 'auto_csv_export') {
-        setTimeout(() => handleExportCSVRef.current?.(), delay);
+        setTimeout(() => handleExportDataRef.current?.(), delay);
       } else {
         setReportWeekOffset(1);
         setCollapsed(prev => ({ ...prev, report: false }));
@@ -1221,7 +1296,7 @@ export default function App() {
         const now = Date.now();
         if (lastBackPress.current && now - lastBackPress.current < 2000) return false;
         lastBackPress.current = now;
-        if (Platform.OS === 'android') ToastAndroid.show('Nochmal wischen zum Beenden', ToastAndroid.SHORT);
+        if (Platform.OS === 'android') ToastAndroid.show(t("toastBackAgain"), ToastAndroid.SHORT);
         return true;
       };
       const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
@@ -1535,7 +1610,7 @@ export default function App() {
     }
     return false;
   };
-  const formatDate = (d) => d ? new Date(d).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) : '';
+  const formatDate = (d) => d ? new Date(d).toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit', month: '2-digit' }) : '';
   const formatDuration = (ms) => {
     if (ms < 0) ms = 0;
     const h = Math.floor(ms / 3600000); const m = Math.floor((ms % 3600000) / 60000); const s = Math.floor((ms % 60000) / 1000);
@@ -1899,7 +1974,7 @@ export default function App() {
       let angle = Math.atan2(sinMean, cosMean);
       if (angle < 0) angle += 2 * Math.PI;
       const avgMin = Math.round((angle / (2 * Math.PI)) * 24 * 60) % (24 * 60);
-      favouriteStart = `${Math.floor(avgMin / 60).toString().padStart(2, '0')}:${(avgMin % 60).toString().padStart(2, '0')} Uhr`;
+      favouriteStart = `${Math.floor(avgMin / 60).toString().padStart(2, '0')}:${(avgMin % 60).toString().padStart(2, '0')}${t("timeSuffix")}`;
     }
 
     // Average eating start time (= end of fast), midnight-safe
@@ -1919,7 +1994,7 @@ export default function App() {
       let angle = Math.atan2(sinMean, cosMean);
       if (angle < 0) angle += 2 * Math.PI;
       const avgMin = Math.round((angle / (2 * Math.PI)) * 24 * 60) % (24 * 60);
-      avgEatingStart = `${Math.floor(avgMin / 60).toString().padStart(2, '0')}:${(avgMin % 60).toString().padStart(2, '0')} Uhr`;
+      avgEatingStart = `${Math.floor(avgMin / 60).toString().padStart(2, '0')}:${(avgMin % 60).toString().padStart(2, '0')}${t("timeSuffix")}`;
     }
 
     return { totalHours, avgHours, successRate, successCount: successful.length, medianHours, consistencyScore, bestWeekCount, favouriteStart, avgEatingStart, allFastsCount: allFasts.length,
@@ -1935,7 +2010,7 @@ export default function App() {
 
       // Wochentag-Analyse: Erfolgsrate & Ø Dauer pro Wochentag
       weekdayStats: (() => {
-        const days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+        const ws = t("weekdaysShort").split(','); const days = [...ws.slice(1), ws[0]];
         return days.map((label, i) => {
           const dayIndex = i === 6 ? 0 : i + 1;
           const fastsOnDay = allFasts.filter(e => new Date(e.end).getDay() === dayIndex);
@@ -2064,7 +2139,7 @@ export default function App() {
           const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59);
           const monthFasts = allFasts.filter(e => new Date(e.end) >= start && new Date(e.end) <= end);
           const rate = monthFasts.length > 0 ? Math.round((monthFasts.filter(e => e.targetReached).length / monthFasts.length) * 100) : null;
-          const label = d.toLocaleDateString('de-DE', { month: 'short' });
+          const label = d.toLocaleDateString(LOCALE, { month: 'short' });
           return { label, rate, count: monthFasts.length };
         }).reverse();
       })(),
@@ -2074,7 +2149,7 @@ export default function App() {
         if (longestFastMs === 0) return null;
         const pr = successful.find(e => e.duration === longestFastMs);
         if (!pr) return null;
-        return new Date(pr.end).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+        return new Date(pr.end).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: '2-digit' });
       })(),
       longestStreakRange: (() => {
         if (successful.length === 0) return null;
@@ -2088,7 +2163,7 @@ export default function App() {
           else { cur = { start: sorted[i].end, end: sorted[i].end, len: 1 }; }
           if (cur.len > best.len) best = { ...cur };
         }
-        const fmt = d => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+        const fmt = d => new Date(d).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });
         return { len: best.len, label: `${fmt(best.start)} – ${fmt(best.end)}` };
       })(),
 
@@ -2210,9 +2285,7 @@ export default function App() {
  const addHistoryEntry = (start, end, existingId = null, skipJokerPrompt = false) => {
     const durationMs = end - start;
     const durationHours = durationMs / 3600000;
-    const isTargetReached = durationHours >= targetHours;
-    const GRACE_THRESHOLD = 0.936;
-    const isNearMiss = !isTargetReached && (durationHours / targetHours) >= GRACE_THRESHOLD;
+    const { reached: isTargetReached, nearMiss: isNearMiss } = classifyFast(durationMs, targetHours);
 
     // Beim Bearbeiten Gnadenfrist behalten, solange der Eintrag weiterhin knapp verfehlt
     const existingEntry = existingId ? fastingHistory.find(item => item.id === existingId) : null;
@@ -2380,8 +2453,8 @@ export default function App() {
   };
 
   // --- STREAK NEU BERECHNEN AUS HISTORY (für Edit/Delete-Pfad) ---
-  // WICHTIG: Die History enthält nur Einträge seit FastenTracker-Start (09.03.2026).
-  // Der importierte Streak (ab 25.02.2022) ist nicht in der History abgebildet.
+  // WICHTIG: Die History enthält nur Einträge seit Beginn der Nutzung von FastenTracker.
+  // Ein importierter Streak (aus einer anderen App) ist nicht in der History abgebildet.
   // Deshalb darf recompute den aktuellen streak NUR dann senken, wenn in der
   // jüngsten Vergangenheit (letzte 30 Tage) eine echte Lücke erkennbar ist.
   // Für ältere Edits wird der streak-State nicht angefasst — nur lastSuccessDate.
@@ -2671,9 +2744,7 @@ export default function App() {
     const end = new Date();
     const currentDurationMs = end - new Date(startTime);
     const currentDurationHours = currentDurationMs / 3600000;
-    const isTargetReached = currentDurationHours >= targetHours;
-    const GRACE_THRESHOLD = 0.936;
-    const isNearMiss = !isTargetReached && (currentDurationHours / targetHours) >= GRACE_THRESHOLD;
+    const { reached: isTargetReached, nearMiss: isNearMiss } = classifyFast(currentDurationMs, targetHours);
     const graceUsedThisWeek = lastGraceDate ? new Date(lastGraceDate) >= getStartOfWeek() : false;
 
     const isSuccess = isTargetReached || (isNearMiss && !graceUsedThisWeek);
@@ -2714,8 +2785,8 @@ export default function App() {
   };
 
   const confirmEndEat = () => Alert.alert(t("alertEndEatingTitle"), t("alertEndEatingMsg"), [
-    { text: "Weiter essen", style: "cancel" },
-    { text: "Beenden & Fasten", style: "destructive", onPress: () => { endEating(); startFast(); } }
+    { text: t("btnKeepEating"), style: "cancel" },
+    { text: t("btnEndAndFast"), style: "destructive", onPress: () => { endEating(); startFast(); } }
   ]);
 
   const confirmUseJoker = () => {
@@ -2732,7 +2803,7 @@ export default function App() {
         t("jokerQueueTitle"),
         t("jokerQueueTomorrowMsg"),
         [
-          { text: "Abbrechen", style: "cancel" },
+          { text: t("btnCancel"), style: "cancel" },
           { text: t("btnYes"), onPress: () => {
               const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
               const tomorrowStr = tomorrow.toLocaleDateString('sv-SE');
@@ -2875,7 +2946,7 @@ export default function App() {
       const secondsUntil = Math.floor((tempVacationEnd.getTime() - Date.now()) / 1000);
       if (secondsUntil > 0) {
         await Notifications.scheduleNotificationAsync({
-          content: makeNotifContent("Urlaub zu Ende", "Zeit wieder durchzustarten!"),
+          content: makeNotifContent(t("notifVacationEndTitle"), t("notifVacationEndBody")),
           trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: secondsUntil, repeats: false },
         });
       }
@@ -2883,10 +2954,12 @@ export default function App() {
   };
 
   const confirmMigration = (fromSettings = false) => {
+    // Fastenbeginn = heute minus übernommener Streak
+    if (!fastingOriginDate || !fromSettings) { const o = new Date(); o.setDate(o.getDate() - (streak || 0)); setFastingOriginDate(getLocalYYYYMMDD(o)); }
     if (!fromSettings) { setMigrationDone(true); setShowMigrationModal(false); }
     else Alert.alert(t("alertLockTitle"), t("alertLockMsg"), [{ text: t("btnCancel") }, { text: t("btnYes"), onPress: () => setMigrationDone(true) }]);
   };
-  const skipMigration = () => setShowMigrationModal(false);
+  const skipMigration = () => { setFastingOriginDate(getLocalYYYYMMDD(new Date())); setShowMigrationModal(false); };
   const finishOnboarding = () => { setShowOnboardingModal(false); setTimeout(() => setShowMigrationModal(true), 400); };
   const saveStartTime = () => { setStartTime(tempStartTime); setIsEditingStart(false); };
   const openAddModal = () => { setModalMode('add'); const n = new Date(); setManualEnd(n); setManualStart(new Date(n.getTime() - 7200000)); setShowModal(true); };
@@ -2966,7 +3039,7 @@ export default function App() {
   // Uhrzeit, zu der das laufende Fasten sein Ziel erreicht
   const goalAtStr = (isFasting && startTime)
     ? new Date(new Date(startTime).getTime() + targetHours * 3600000)
-        .toLocaleTimeString(currentLang === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' })
+        .toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
     : '';
   const activeProgress = vacActive ? 100 : (isFasting ? fastingProgress : (isEating ? eatingProgress : (pendingJokerDate ? 100 : 0)));
   const strokeDash = circumference - (activeProgress / 100) * circumference;
@@ -3004,35 +3077,6 @@ export default function App() {
         </View>
       </View>
 
-      {/* --- PENDING EXPORT BANNER --- */}
-      {/* Dieses Banner erscheint überall ganz oben, wenn ein Export ansteht */}
-      {/* {pendingCsvExport && (
-        <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
-          <View style={{ backgroundColor: 'rgba(5, 150, 105, 0.2)', borderColor: '#059669', borderWidth: 1, borderRadius: 12, padding: 15 }}>
-            <Text style={{ color: '#69F0AE', fontWeight: 'bold', fontSize: 16, marginBottom: 5 }}>{t("statsExportReady")}</Text>
-            <Text style={{ color: '#CBD5E1', fontSize: 13, marginBottom: 12 }}>
-              Du hast auf die Erinnerung getippt. Klicke hier, um den CSV-Export jetzt zu starten.
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TouchableOpacity 
-                style={{ flex: 1, backgroundColor: '#334155', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
-                onPress={() => setPendingCsvExport(false)}
-              >
-                <Text style={{ color: 'white', fontWeight: 'bold' }}>{t("btnCancel")}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={{ flex: 1, backgroundColor: '#059669', paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
-                onPress={() => {
-                  setPendingCsvExport(false); // Banner sofort ausblenden
-                  handleExportCSV();          // Export starten
-                }}
-              >
-                <Text style={{ color: 'white', fontWeight: 'bold' }}>{t("btnExportShare")}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      )} */}
 
       {view === 'settings' ? (
         <ScrollView style={styles.settingsContainer}>
@@ -3080,7 +3124,7 @@ export default function App() {
               
               return (
                 <Text style={{ color: '#94A3B8', fontSize: 12, textAlign: 'center', marginTop: 12 }}>
-                  Urlaubstage {currentYear}: {usedDaysThisYear} von 42 verbraucht
+                  {t("settingsVacationLimit", { year: currentYear, used: usedDaysThisYear })}
                 </Text>
               );
             })()}
@@ -3094,12 +3138,12 @@ export default function App() {
                 <View style={styles.lockedRow}><Text style={styles.settingLabel}>{t("settingsJokerTotal")}: {jokers}</Text></View>
                 {importedJokers > 0 && importedJokersDate && (
                   <Text style={[styles.infoText, { marginTop: 6 }]}>
-                    Importierter Altbestand: {getImportJokersRemaining(importedJokers, importedJokersDate, importedJokersSpent)} (von {importedJokers}) – verfällt am {new Date(new Date(importedJokersDate).getTime() + 365 * 86400000).toLocaleDateString('de-DE')}
+                    {t("jokerImportLegacy", { remaining: getImportJokersRemaining(importedJokers, importedJokersDate, importedJokersSpent), orig: importedJokers, date: new Date(new Date(importedJokersDate).getTime() + 365 * 86400000).toLocaleDateString(LOCALE) })}
                   </Text>
                 )}
                 <TouchableOpacity
                   onPress={() => {
-                    const fastenStart = new Date(2022, 1, 25);
+                    const fastenStart = fastingOriginDate ? new Date(`${fastingOriginDate}T00:00:00`) : new Date();
                     const today = new Date(); today.setHours(0,0,0,0);
                     const calculatedStreak = Math.floor((today - fastenStart) / 86400000);
                     setStreakCorrectionValue(calculatedStreak.toString());
@@ -3139,17 +3183,21 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
-          {/* ── GEMINI CSV EXPORT ───────────────────────── */}
+          {/* ── HEALTH CONNECT ────────────────────────────── */}
           <View style={styles.settingSection}>
-            <Text style={styles.sectionTitle}>{t("settingsExportTitle")}</Text>
-            <Text style={styles.infoText}>{t("csvExportInfo")}</Text>
-            <TouchableOpacity
-              onPress={handleExportCSV}
-              style={[styles.migrationBtn, { backgroundColor: '#059669', marginTop: 6 }]}
-            >
-              <Text style={styles.migrationBtnText}>{t("settingsExportBtn")}</Text>
-            </TouchableOpacity>
-            <View style={[styles.settingRow, { marginTop: 16 }]}>
+            <Text style={styles.sectionTitle}>{t("hcTitle")}</Text>
+            <Text style={styles.infoText}>{t("hcInfo")}</Text>
+            <View style={[styles.settingRow, { marginTop: 8 }]}>
+              <Text style={styles.settingLabel}>{t("hcToggle")}</Text>
+              <Switch value={hcSyncEnabled} onValueChange={v => { setHcSyncEnabled(v); if (v) syncLastMeals(fastingHistory, isFasting, startTime, { askPermission: true }); }} trackColor={{ false: '#334155', true: '#FF6D00' }} />
+            </View>
+          </View>
+
+          {/* ── AUTO-BACKUP (Erinnerung → JSON-Backup) ───── */}
+          <View style={styles.settingSection}>
+            <Text style={styles.sectionTitle}>{t("settingsAutoBackupTitle")}</Text>
+            <Text style={styles.infoText}>{t("autoBackupInfo")}</Text>
+            <View style={[styles.settingRow, { marginTop: 8 }]}>
               <Text style={styles.settingLabel}>{t("settingsAutoExport")}</Text>
               <Switch value={autoExportEnabled} onValueChange={v => { setAutoExportEnabled(v); scheduleAutoExport(v, autoExportDay, autoExportHour, autoExportMinute); }} trackColor={{ false: '#334155', true: '#FF6D00' }} />
             </View>
@@ -3157,8 +3205,8 @@ export default function App() {
               <View style={styles.settingRow}>
                 <Text style={styles.settingLabel}>{t("statsWeekdayShort")}</Text>
                 <View style={{ flexDirection: 'row', gap: 4 }}>
-                  {['So','Mo','Di','Mi','Do','Fr','Sa'].map((d, i) => (
-                    <TouchableOpacity key={i} onPress={() => { setAutoExportDay(i); scheduleAutoExport(true, i, autoExportHour, autoExportMinute); }}
+                  {t("weekdaysShort").split(',').map((d, i) => (
+                    <TouchableOpacity key={i} hitSlop={{ top: 10, bottom: 10, left: 2, right: 2 }} onPress={() => { setAutoExportDay(i); scheduleAutoExport(true, i, autoExportHour, autoExportMinute); }}
                       style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: autoExportDay === i ? '#FF6D00' : '#334155' }}>
                       <Text style={{ color: 'white', fontSize: 11, fontWeight: autoExportDay === i ? 'bold' : 'normal' }}>{d}</Text>
                     </TouchableOpacity>
@@ -3174,7 +3222,7 @@ export default function App() {
                   <TouchableOpacity onPress={() => { const m = autoExportMinute === 0 ? 15 : autoExportMinute === 15 ? 30 : autoExportMinute === 30 ? 45 : 0; setAutoExportMinute(m); scheduleAutoExport(true, autoExportDay, autoExportHour, m); }} style={[styles.controlBtn, { marginLeft: 4 }]}><Text style={{ color: '#94A3B8', fontSize: 11 }}>:{String(autoExportMinute).padStart(2,'0')}</Text></TouchableOpacity>
                 </View>
               </View>
-              <Text style={[styles.infoText, { marginTop: 8 }]}>Erinnerung jeden {['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][autoExportDay]} um {String(autoExportHour).padStart(2,'0')}:{String(autoExportMinute).padStart(2,'0')} Uhr. Antippen startet den Export.</Text>
+              <Text style={[styles.infoText, { marginTop: 8 }]}>{t("autoExportReminder", { day: t("weekdaysLong").split(',')[autoExportDay], time: `${String(autoExportHour).padStart(2,'0')}:${String(autoExportMinute).padStart(2,'0')}` })}</Text>
             </>)}
           </View>
 
@@ -3198,7 +3246,7 @@ export default function App() {
             const { cur, prev } = rep;
             const maxOffset = getReportMaxOffset();
             const weEnd = new Date(cur.we); weEnd.setDate(weEnd.getDate() - 1);
-            const fmtD = (d) => d.toLocaleDateString(currentLang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit' });
+            const fmtD = (d) => d.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });
             const GOOD = '#69F0AE', BAD = '#FF5252', NEUTRAL = '#94A3B8';
             // better: 1 = höher besser, -1 = niedriger besser, 0 = neutral
             const deltaView = (diff, better, unit = '') => {
@@ -3228,12 +3276,12 @@ export default function App() {
               { label: t("reportJokersLost"), value: String(cur.jokersExpired), d: hasPrev ? deltaView(cur.jokersExpired - prev.jokersExpired, -1) : null },
               { label: t("reportJokerBalance"), value: rep.balCur !== null ? String(rep.balCur) : '–', d: (rep.balCur !== null && rep.balPrev !== null) ? deltaView(rep.balCur - rep.balPrev, 1) : null },
             ];
-            const dayName = (e) => new Date(e.end).toLocaleDateString(currentLang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit' });
+            const dayName = (e) => new Date(e.end).toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit', month: '2-digit' });
             return (
               <View style={styles.collapsibleCard}>
                 {/* Wochen-Navigation */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <TouchableOpacity disabled={reportWeekOffset >= maxOffset} onPress={() => setReportWeekOffset(o => Math.min(maxOffset, o + 1))} style={{ padding: 6, opacity: reportWeekOffset >= maxOffset ? 0.3 : 1 }}>
+                  <TouchableOpacity disabled={reportWeekOffset >= maxOffset} onPress={() => setReportWeekOffset(o => Math.min(maxOffset, o + 1))} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: reportWeekOffset >= maxOffset ? 0.3 : 1 }}>
                     <ChevronLeft size={22} color="#CBD5E1" />
                   </TouchableOpacity>
                   <View style={{ alignItems: 'center' }}>
@@ -3244,7 +3292,7 @@ export default function App() {
                       {reportWeekOffset === 0 ? t("reportRunning") : t("reportVsPrev")}
                     </Text>
                   </View>
-                  <TouchableOpacity disabled={reportWeekOffset <= 0} onPress={() => setReportWeekOffset(o => Math.max(0, o - 1))} style={{ padding: 6, opacity: reportWeekOffset <= 0 ? 0.3 : 1 }}>
+                  <TouchableOpacity disabled={reportWeekOffset <= 0} onPress={() => setReportWeekOffset(o => Math.max(0, o - 1))} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: reportWeekOffset <= 0 ? 0.3 : 1 }}>
                     <ChevronRight size={22} color="#CBD5E1" />
                   </TouchableOpacity>
                 </View>
@@ -3295,8 +3343,8 @@ export default function App() {
             <View style={styles.collapsibleCard}>
               <View style={styles.statsGrid}>
                 <View style={[styles.statGridItem, { minWidth: '85%' }]}>
-                  <Text style={[styles.statGridValue, { color: '#FF8A65' }]}>{longestStreak} Tage</Text>
-                  <Text style={{ color: '#94A3B8', fontSize: 12 }}>{longestStreak > 0 ? `${Math.floor(longestStreak / 7)} Wochen` : ''}</Text>
+                  <Text style={[styles.statGridValue, { color: '#FF8A65' }]}>{longestStreak} {t("dayPlural")}</Text>
+                  <Text style={{ color: '#94A3B8', fontSize: 12 }}>{longestStreak > 0 ? `${Math.floor(longestStreak / 7)} ${t("weekPlural")}` : ''}</Text>
                   {longestStreak >= 7 && (
                     <Text style={{ color: '#64748B', fontSize: 11, marginTop: 1 }}>
                       {(() => {
@@ -3352,13 +3400,13 @@ export default function App() {
                     <Text style={styles.statGridLabel}>{t("statsMedian")}</Text>
                     {stats.medianHours !== '–' && parseFloat(stats.avgHours) !== parseFloat(stats.medianHours) && (
                       <Text style={{ color: '#64748B', fontSize: 13, marginTop: 2 }}>
-                        Ø {stats.avgHours}h {parseFloat(stats.avgHours) > parseFloat(stats.medianHours) ? '↑ Ausreißer oben' : '↓ Ausreißer unten'}
+                        Ø {stats.avgHours}h {parseFloat(stats.avgHours) > parseFloat(stats.medianHours) ? t("statsOutlierUp") : t("statsOutlierDown")}
                       </Text>
                     )}
                   </View>
                   <TouchableOpacity style={styles.statGridItem} onPress={() => Alert.alert(
-                    'Konsistenz-Score',
-                    'Misst, wie regelmäßig du zur gleichen Zeit mit dem Fasten beginnst.\n\nBerechnung: Standardabweichung deiner Startzeiten → je geringer die Abweichung, desto höher der Score.\n\n≥ 80: sehr regelmäßig\n50–79: mäßig regelmäßig\n< 50: unregelmäßig\n\nEin hoher Score bedeutet, dass dein Körper durch den gleichmäßigen Rhythmus besser auf das Fasten eingestellt ist.'
+                    t("consistencyInfoTitle"),
+                    t("consistencyInfoBody")
                   )}>
                     <Text style={[styles.statGridValue, {
                       color: stats.consistencyScore === '–' ? '#64748B' :
@@ -3370,9 +3418,9 @@ export default function App() {
                     </Text>
                     <Text style={styles.statGridLabel}>{t("statsConsistency")}</Text>
                     <Text style={{ color: '#64748B', fontSize: 13, marginTop: 2 }}>
-                      {stats.consistencyScore === '–' ? 'ab 3 Einträgen' :
-                        stats.consistencyScore >= 80 ? 'sehr regelmäßig' :
-                        stats.consistencyScore >= 50 ? 'mäßig regelmäßig' : 'unregelmäßig'}
+                      {stats.consistencyScore === '–' ? t("consistencyMin3") :
+                        stats.consistencyScore >= 80 ? t("consistencyHigh") :
+                        stats.consistencyScore >= 50 ? t("consistencyMid") : t("consistencyLow")}
                     </Text>
                   </TouchableOpacity>
                   <View style={styles.statGridItem}>
@@ -3394,7 +3442,7 @@ export default function App() {
                       {stats.jokerTotal}
                     </Text>
                     <Text style={styles.statGridLabel}>{t("statsJokerUsed")}</Text>
-                    <Text style={{ color: '#64748B', fontSize: 13, marginTop: 2 }}>Ø {stats.jokerAvgPerMonth}/Monat</Text>
+                    <Text style={{ color: '#64748B', fontSize: 13, marginTop: 2 }}>{t("statsPerMonth", { n: stats.jokerAvgPerMonth })}</Text>
                   </View>
                 </View>
 
@@ -3411,7 +3459,7 @@ export default function App() {
                 {stats.longestStreakRange && (
                   <View style={{ marginTop: 12, backgroundColor: '#0F172A', borderRadius: 10, padding: 12 }}>
                     <Text style={{ color: '#64748B', fontSize: 12, marginBottom: 4 }}>{t("statsLongestCaps")}</Text>
-                    <Text style={{ color: '#FF6D00', fontSize: 22, fontWeight: 'bold' }}>{stats.longestStreakRange.len} Tage</Text>
+                    <Text style={{ color: '#FF6D00', fontSize: 22, fontWeight: 'bold' }}>{stats.longestStreakRange.len} {t("dayPlural")}</Text>
                     <Text style={{ color: '#94A3B8', fontSize: 13, marginTop: 2 }}>{stats.longestStreakRange.label}</Text>
                   </View>
                 )}
@@ -3436,7 +3484,7 @@ export default function App() {
                   <View style={{ marginTop: 8, height: 4, backgroundColor: '#1E293B', borderRadius: 2, overflow: 'hidden' }}>
                     <View style={{ height: 4, width: `${(stats.monthOverview.success / Math.max(1, stats.monthOverview.daysSoFar)) * 100}%`, backgroundColor: '#69F0AE', borderRadius: 2 }} />
                   </View>
-                  <Text style={{ color: '#64748B', fontSize: 13, marginTop: 4 }}>{stats.monthOverview.success} von {stats.monthOverview.daysSoFar} Tagen erfolgreich</Text>
+                  <Text style={{ color: '#64748B', fontSize: 13, marginTop: 4 }}>{t("statsMonthSuccessOf", { done: stats.monthOverview.success, total: stats.monthOverview.daysSoFar })}</Text>
                 </View>
 
                 {/* 4-Wochen-Trend */}
@@ -3488,8 +3536,8 @@ export default function App() {
                 {stats.qualityScore && (
                   <TouchableOpacity
                     onPress={() => Alert.alert(
-                      '⚡ Fastenqualität-Score',
-                      'Zusammensetzung (Basis: letzte 14 Tage):\n\n✅ Erfolgsrate: 60 Punkte\nAnteil erfolgreich abgeschlossener Fastentage.\n\n🛡️ Gnadenfrist-Rate: 15 Punkte\nSeltene Nutzung der Gnadenfrist = höherer Score.\n\n🎟️ Joker-Rate: 15 Punkte\nSeltene Joker-Nutzung = höherer Score.\n\n✂️ Abbruch-Rate: 10 Punkte\nWenige vorzeitige Abbrüche = höherer Score.\n\nBewertung:\n≥ 80: Ausgezeichnet\n65–79: Gut\n55–64: Solide\n< 55: Verbesserungswürdig'
+                      t("qualityInfoTitle"),
+                      t("qualityInfoBody")
                     )}
                     style={{ marginTop: 10, backgroundColor: '#0F172A', borderRadius: 10, padding: 12 }}
                     activeOpacity={0.7}
@@ -3503,7 +3551,7 @@ export default function App() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: stats.qualityScore.score >= 80 ? '#69F0AE' : stats.qualityScore.score >= 55 ? '#FBBF24' : '#FF5252', fontWeight: 'bold', fontSize: 15 }}>
-                          {stats.qualityScore.score >= 80 ? 'Ausgezeichnet' : stats.qualityScore.score >= 65 ? 'Gut' : stats.qualityScore.score >= 55 ? 'Solide' : 'Verbesserungswürdig'}
+                          {stats.qualityScore.score >= 80 ? t("qualityExcellent") : stats.qualityScore.score >= 65 ? t("qualityGood") : stats.qualityScore.score >= 55 ? t("qualitySolid") : t("qualityImprove")}
                         </Text>
                         {stats.qualityScore.trend !== null && (
                           <Text style={{ color: stats.qualityScore.trend > 0.05 ? '#69F0AE' : stats.qualityScore.trend < -0.05 ? '#FF5252' : '#64748B', fontSize: 13, marginTop: 2 }}>
@@ -3625,7 +3673,7 @@ export default function App() {
                 <View style={styles.collapsibleCard}>
                   {/* Period tabs */}
                   <View style={{ flexDirection: 'row', backgroundColor: '#0F172A', borderRadius: 8, padding: 3, marginBottom: 16 }}>
-                    {[['week','Woche'],['month','Monat'],['year','Jahr'],['all','Gesamt']].map(([key, label]) => (
+                    {[['week',t("periodWeek")],['month',t("periodMonth")],['year',t("periodYear")],['all',t("periodAll")]].map(([key, label]) => (
                       <TouchableOpacity
                         key={key}
                         onPress={() => setChartPeriod(key)}
@@ -4004,7 +4052,7 @@ export default function App() {
                     {entry.type !== 'joker' && <TouchableOpacity onPress={() => openEditModal(entry)} style={styles.editHistoryBtn}><Edit2 size={22} color="#64748B" /></TouchableOpacity>}
                   </View>
                 </View>
-                <TouchableOpacity onPress={() => deleteItem(entry.id)} style={{ padding: 5 }}><Trash2 size={20} color="#475569" /></TouchableOpacity>
+                <TouchableOpacity onPress={() => deleteItem(entry.id)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Trash2 size={20} color="#475569" /></TouchableOpacity>
               </View>
             ))}
 
@@ -4208,7 +4256,7 @@ export default function App() {
               {importedJokers > 0 && importedJokersDate && (
                 <View style={{ backgroundColor: 'rgba(192,132,252,0.1)', borderRadius: 8, padding: 10, marginBottom: 8 }}>
                   <Text style={{ color: '#D946EF', fontSize: 12, lineHeight: 18 }}>
-                    {t("jokerImportLegacy", { remaining: getImportJokersRemaining(importedJokers, importedJokersDate, importedJokersSpent), orig: importedJokers, date: new Date(new Date(importedJokersDate).getTime() + 365 * 86400000).toLocaleDateString(currentLang === 'de' ? 'de-DE' : 'en-US') })}
+                    {t("jokerImportLegacy", { remaining: getImportJokersRemaining(importedJokers, importedJokersDate, importedJokersSpent), orig: importedJokers, date: new Date(new Date(importedJokersDate).getTime() + 365 * 86400000).toLocaleDateString(LOCALE) })}
                   </Text>
                 </View>
               )}
@@ -4301,8 +4349,8 @@ export default function App() {
             {/* Aktuelle Serie */}
             <View style={{ backgroundColor: '#0F172A', borderRadius: 10, padding: 14, marginBottom: 12 }}>
               <Text style={{ color: '#64748B', fontSize: 11, fontWeight: '600', marginBottom: 6 }}>AKTUELLE SERIE</Text>
-              <Text style={{ color: '#FF6D00', fontSize: 32, fontWeight: 'bold' }}>{streak} Tage</Text>
-              <Text style={{ color: '#94A3B8', fontSize: 14, marginTop: 2 }}>{Math.floor(streak / 7)} Wochen</Text>
+              <Text style={{ color: '#FF6D00', fontSize: 32, fontWeight: 'bold' }}>{streak} {t("dayPlural")}</Text>
+              <Text style={{ color: '#94A3B8', fontSize: 14, marginTop: 2 }}>{Math.floor(streak / 7)} {t("weekPlural")}</Text>
               {streak >= 7 && (
                 <Text style={{ color: '#64748B', fontSize: 12, marginTop: 2 }}>
                   {(() => {
@@ -4311,10 +4359,10 @@ export default function App() {
                     const w = Math.floor(((streak % 365) % 30) / 7);
                     const d = ((streak % 365) % 30) % 7;
                     const parts = [];
-                    if (y > 0) parts.push(`${y} ${y === 1 ? 'Jahr' : 'Jahre'}`);
-                    if (m > 0) parts.push(`${m} ${m === 1 ? 'Monat' : 'Monate'}`);
-                    if (w > 0) parts.push(`${w} ${w === 1 ? 'Woche' : 'Wochen'}`);
-                    if (d > 0) parts.push(`${d} ${d === 1 ? 'Tag' : 'Tage'}`);
+                    if (y > 0) parts.push(`${y} ${y === 1 ? t("yearSingular") : t("yearPlural")}`);
+                    if (m > 0) parts.push(`${m} ${m === 1 ? t("monthSingular") : t("monthPlural")}`);
+                    if (w > 0) parts.push(`${w} ${w === 1 ? t("weekSingular") : t("weekPlural")}`);
+                    if (d > 0) parts.push(`${d} ${d === 1 ? t("daySingular") : t("dayPlural")}`);
                     return parts.join(', ');
                   })()}
                 </Text>
@@ -4324,8 +4372,8 @@ export default function App() {
             {/* Längste Serie */}
             <View style={{ backgroundColor: '#0F172A', borderRadius: 10, padding: 14, marginBottom: 12 }}>
               <Text style={{ color: '#64748B', fontSize: 11, fontWeight: '600', marginBottom: 6 }}>{t("statsLongestStreakCaps")}</Text>
-              <Text style={{ color: '#FF8A65', fontSize: 32, fontWeight: 'bold' }}>{longestStreak} Tage</Text>
-              <Text style={{ color: '#94A3B8', fontSize: 14, marginTop: 2 }}>{Math.floor(longestStreak / 7)} Wochen</Text>
+              <Text style={{ color: '#FF8A65', fontSize: 32, fontWeight: 'bold' }}>{longestStreak} {t("dayPlural")}</Text>
+              <Text style={{ color: '#94A3B8', fontSize: 14, marginTop: 2 }}>{Math.floor(longestStreak / 7)} {t("weekPlural")}</Text>
               {longestStreak >= 7 && (
                 <Text style={{ color: '#64748B', fontSize: 12, marginTop: 2 }}>
                   {(() => {
@@ -4334,10 +4382,10 @@ export default function App() {
                     const w = Math.floor(((longestStreak % 365) % 30) / 7);
                     const d = ((longestStreak % 365) % 30) % 7;
                     const parts = [];
-                    if (y > 0) parts.push(`${y} ${y === 1 ? 'Jahr' : 'Jahre'}`);
-                    if (m > 0) parts.push(`${m} ${m === 1 ? 'Monat' : 'Monate'}`);
-                    if (w > 0) parts.push(`${w} ${w === 1 ? 'Woche' : 'Wochen'}`);
-                    if (d > 0) parts.push(`${d} ${d === 1 ? 'Tag' : 'Tage'}`);
+                    if (y > 0) parts.push(`${y} ${y === 1 ? t("yearSingular") : t("yearPlural")}`);
+                    if (m > 0) parts.push(`${m} ${m === 1 ? t("monthSingular") : t("monthPlural")}`);
+                    if (w > 0) parts.push(`${w} ${w === 1 ? t("weekSingular") : t("weekPlural")}`);
+                    if (d > 0) parts.push(`${d} ${d === 1 ? t("daySingular") : t("dayPlural")}`);
                     return parts.join(', ');
                   })()}
                 </Text>
@@ -4345,7 +4393,11 @@ export default function App() {
               {stats.longestStreakRange && (
                 <Text style={{ color: '#64748B', fontSize: 11, marginTop: 4 }}>📅 {stats.longestStreakRange.label}</Text>
               )}
-              <Text style={{ color: '#64748B', fontSize: 11, marginTop: 4 }}>{t("historyOriginInfo")}</Text>
+              <Text style={{ color: '#64748B', fontSize: 11, marginTop: 4 }}>{(() => {
+                const fmt = (d) => d ? new Date(`${d}T12:00:00`).toLocaleDateString(LOCALE) : '–';
+                const firstEntry = fastingHistory.reduce((m, e) => (!m || e.start < m) ? e.start : m, null);
+                return t("historyOriginInfo", { origin: fmt(fastingOriginDate), appStart: firstEntry ? fmt(getLocalYYYYMMDD(new Date(firstEntry))) : '–' });
+              })()}</Text>
             </View>
 
             {/* Vergleich */}
@@ -4357,8 +4409,8 @@ export default function App() {
                 </View>
                 <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 4 }}>
                   {streak >= longestStreak
-                    ? '🎉 Du bist auf deinem Alltime-Hoch!'
-                    : `Noch ${longestStreak - streak} Tage bis zum Rekord`}
+                    ? t("streakAllTimeHigh")
+                    : t("streakToRecord", { days: longestStreak - streak })}
                 </Text>
               </View>
             )}
@@ -4411,7 +4463,7 @@ export default function App() {
       <Modal visible={showSettingsTimePicker} transparent animationType="fade" onRequestClose={() => setShowSettingsTimePicker(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>{settingsTimeTarget === 'start' ? 'Fasten Start (Abends)' : 'Fasten Ende (Morgens)'}</Text>
+            <Text style={styles.modalTitle}>{settingsTimeTarget === 'start' ? t("settingsStart") : t("settingsEnd")}</Text>
             <View style={{ marginBottom: 20 }}><DateTimePicker date={tempSettingsTime} setDate={setTempSettingsTime} mode="time" /></View>
             <View style={styles.modalButtons}>
               <TouchableOpacity onPress={() => setShowSettingsTimePicker(false)} style={styles.modalBtnCancel}><Text style={styles.btnText}>{t("btnCancel")}</Text></TouchableOpacity>
@@ -4440,7 +4492,8 @@ export default function App() {
       {/* ONBOARDING MODAL */}
       <Modal visible={showOnboardingModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { maxHeight: '85%' }]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
             <Text style={styles.modalTitle}>{t("onboardWelcome")}</Text>
             <Text style={{ color: '#94A3B8', textAlign: 'center', marginBottom: 20, fontSize: 13 }}>
               {t("onboardSubtitle")}
@@ -4470,7 +4523,9 @@ export default function App() {
               </View>
             </View>
 
-            <TouchableOpacity onPress={finishOnboarding} style={[styles.modalBtnSave, { marginTop: 20 }]}>
+            </ScrollView>
+            {/* Button außerhalb der ScrollView: immer sichtbar. flex: undefined, da modalBtnSave für Button-Reihen flex: 1 setzt (in einer Spalte → Höhe 0) */}
+            <TouchableOpacity onPress={finishOnboarding} style={[styles.modalBtnSave, { marginTop: 16, flex: undefined, width: '100%', minHeight: 48, justifyContent: 'center' }]}>
               <Text style={styles.btnText}>{t("onboardStart")}</Text>
             </TouchableOpacity>
           </View>
@@ -4482,12 +4537,12 @@ export default function App() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Willkommen!</Text>
+              <Text style={styles.modalTitle}>{t("onboardWelcome")}</Text>
               <Text style={{ color: '#CBD5E1', marginBottom: 20, textAlign: 'center' }}>{t("migrationQuestion")}</Text>
               <View style={{ marginBottom: 10 }}><Text style={styles.label}>{t("migrationCurrentStreak")}</Text><TextInput style={[styles.input, { color: 'white' }]} placeholderTextColor="#94A3B8" keyboardType="numeric" value={streak.toString()} onChangeText={(txt) => setStreak(parseInt(txt) || 0)} /></View>
               <View style={{ marginBottom: 20 }}><Text style={styles.label}>{t("migrationJokerCount")}</Text><TextInput style={[styles.input, { color: 'white' }]} placeholderTextColor="#94A3B8" keyboardType="numeric" value={jokers.toString()} onChangeText={(txt) => setJokers(parseInt(txt) || 0)} /></View>
               <TouchableOpacity onPress={() => confirmMigration(false)} style={[styles.migrationBtn, { marginBottom: 10 }]}><Check size={18} color="white" /><Text style={styles.migrationBtnText}>{t("migrationApply")}</Text></TouchableOpacity>
-              <TouchableOpacity onPress={skipMigration} style={{ padding: 10, alignItems: 'center' }}><Text style={{ color: '#64748B' }}>{t("onboardSkip")}</Text></TouchableOpacity>
+              <TouchableOpacity onPress={skipMigration} style={{ padding: 10, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#64748B' }}>{t("onboardSkip")}</Text></TouchableOpacity>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -4499,10 +4554,10 @@ export default function App() {
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>{t("streakCorrectionTitle")}</Text>
             <Text style={{ color: '#94A3B8', fontSize: 13, textAlign: 'center', marginBottom: 6 }}>
-              Berechnet ab 25.02.2022: <Text style={{ color: '#FF6D00', fontWeight: 'bold' }}>{streakCorrectionValue}</Text> Tage
+              {t("streakCorrectionCalc", { date: fastingOriginDate ? new Date(`${fastingOriginDate}T12:00:00`).toLocaleDateString(LOCALE) : '–' })} <Text style={{ color: '#FF6D00', fontWeight: 'bold' }}>{streakCorrectionValue}</Text> {t("dayPlural")}
             </Text>
             <Text style={{ color: '#64748B', fontSize: 12, textAlign: 'center', marginBottom: 16 }}>
-              Wert anpassen oder direkt übernehmen. lastSuccessDate wird auf gestern gesetzt.
+              {t("streakCorrectionHint")}
             </Text>
             <TextInput
               style={[styles.input, { color: 'white', fontSize: 22, textAlign: 'center', marginBottom: 20 }]}
@@ -4547,7 +4602,7 @@ export default function App() {
             <Text style={styles.modalTitle}>{t("backupModalTitle")}</Text>
             <Text style={{ color: '#94A3B8', fontSize: 13, marginBottom: 24, lineHeight: 20, textAlign: 'center' }}>
               {t("backupShareInfo")}{'\n\n'}
-              Zum Wiederherstellen wähle eine gesicherte Backup-Datei aus.
+              {t("backupRestoreHint")}
             </Text>
             <TouchableOpacity onPress={handleExportData} style={[styles.modalBtnSave, { flex: undefined, width: '100%', marginBottom: 12, backgroundColor: '#1D4ED8', flexDirection: 'row', gap: 8, justifyContent: 'center' }]}>
               <Text style={styles.btnText}>{t("btnExportShareFull")}</Text>
@@ -4565,27 +4620,9 @@ export default function App() {
       {/* CUSTOM TAB BAR */}
       {view !== 'settings' && (
         <View style={[styles.tabBar, { paddingBottom: insets.bottom + 8 }]}>
-          <TouchableOpacity style={styles.tabItem} onPress={() => setView('stats')}>
-            <View style={[styles.tabPill, view === 'stats' && styles.tabPillActive]}>
-              <BarChart2 size={26} color={view === 'stats' ? '#FF6D00' : '#64748B'} fill={view === 'stats' ? 'rgba(255, 109, 0, 0.25)' : 'none'} />
-            </View>
-            <Text style={[styles.tabLabel, view === 'stats' && styles.tabLabelActive]}>{t("tabStats")}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.tabItemHome} onPress={() => setView('timer')}>
-            <View style={[styles.tabHomeBtn, view === 'timer' && { backgroundColor: '#FF6D00' }]}>
-              {/* Die Flamme brennt komplett, wenn Home aktiv ist */}
-              <Flame size={32} color={view === 'timer' ? 'white' : '#94A3B8'} fill={view === 'timer' ? 'white' : 'none'} />
-            </View>
-            <Text style={[styles.tabLabel, view === 'timer' && styles.tabLabelActive]}>{t("tabHome")}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.tabItem} onPress={() => setView('history')}>
-            <View style={[styles.tabPill, view === 'history' && styles.tabPillActive]}>
-              <History size={26} color={view === 'history' ? '#FF6D00' : '#64748B'} fill={view === 'history' ? 'rgba(255, 109, 0, 0.25)' : 'none'} />
-            </View>
-            <Text style={[styles.tabLabel, view === 'history' && styles.tabLabelActive]}>{t("tabHistory")}</Text>
-          </TouchableOpacity>
+          <NavBarItem active={view === 'stats'}   label={t("tabStats")}   Icon={BarChart2} onPress={() => setView('stats')} />
+          <NavBarItem active={view === 'timer'}   label={t("tabHome")}    Icon={Flame}     onPress={() => setView('timer')} />
+          <NavBarItem active={view === 'history'} label={t("tabHistory")} Icon={History}   onPress={() => setView('history')} />
         </View>
       )}
 
@@ -4601,7 +4638,7 @@ const styles = StyleSheet.create({
   headerTitleMain: { color: '#F87332', fontSize: 30, fontWeight: '900', letterSpacing: 1, includeFontPadding: false },
   headerTitleSub: { color: '#E1f6f1', fontSize: 14, fontWeight: 'bold', letterSpacing: 4.5, textTransform: 'uppercase', marginTop: -4 },
   headerControlsColumn: { flexDirection: 'column', gap: 12, alignItems: 'center' },
-  headerButton: { padding: 10, backgroundColor: '#1E293B', borderRadius: 12, borderColor: '#334155', borderWidth: 1 },
+  headerButton: { padding: 10, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1E293B', borderRadius: 12, borderColor: '#334155', borderWidth: 1 },
   statsContainer: { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 18, marginTop: 16 },
   statBox: { flex: 1, backgroundColor: 'rgba(31, 41, 55, 0.8)', padding: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderColor: '#334155', borderWidth: 1 },
   statLabel: { color: '#94A3B8', fontSize: 10, fontWeight: 'bold' },
@@ -4617,7 +4654,7 @@ const styles = StyleSheet.create({
   targetContainer: { width: '100%', backgroundColor: '#1E293B', borderRadius: 24, padding: 16, marginBottom: 18, borderColor: '#334155', borderWidth: 1 },
   targetTitle: { color: '#94A3B8', textAlign: 'center', fontSize: 10, fontWeight: 'bold', letterSpacing: 2, marginBottom: 10 },
   targetControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 10 },
-  controlBtn: { padding: 10, backgroundColor: '#334155', borderRadius: 8 },
+  controlBtn: { padding: 10, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#334155', borderRadius: 8 },
   targetDisplay: { alignItems: 'center' },
   targetValue: { color: 'white', fontSize: 24, fontWeight: 'bold' },
   targetCycle: { color: '#94A3B8', fontSize: 12 },
@@ -4626,19 +4663,19 @@ const styles = StyleSheet.create({
   btnStop: { backgroundColor: '#1E293B', borderColor: '#334155', borderWidth: 1, shadowColor: '#FF5252', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
   btnEating: { backgroundColor: 'rgba(0, 230, 118, 0.1)', borderColor: 'rgba(0, 230, 118, 0.3)', borderWidth: 1 },
   mainBtnText: { fontSize: 18, fontWeight: 'bold' },
-  jokerBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(217, 70, 239, 0.1)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, borderColor: 'rgba(217, 70, 239, 0.2)', borderWidth: 1 },
+  jokerBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, backgroundColor: 'rgba(217, 70, 239, 0.1)', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, borderColor: 'rgba(217, 70, 239, 0.2)', borderWidth: 1 },
   jokerBtnText: { color: '#D946EF', fontWeight: 'bold', fontSize: 14 },
   startTimeContainer: { marginTop: 10, alignItems: 'center', width: '100%' },
   displayStartContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   startTimeText: { color: '#64748B', fontSize: 14 },
-  editIcon: { padding: 4 },
+  editIcon: { padding: 4, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   editStartContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 8, borderRadius: 12, width: '100%', justifyContent: 'space-between' },
   iconBtn: { padding: 4 },
   historyHeaderBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingHorizontal: 20 },
   historyTitle: { color: 'white', fontSize: 24, fontWeight: 'bold' },
-  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#1E293B', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderColor: '#334155', borderWidth: 1 },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, backgroundColor: '#1E293B', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderColor: '#334155', borderWidth: 1 },
   addBtnText: { color: 'white', fontSize: 12, fontWeight: 'bold' },
-  editHistoryBtn: { padding: 12, backgroundColor: 'rgba(55, 65, 81, 0.8)', borderRadius: 8, marginLeft: 8 },
+  editHistoryBtn: { padding: 12, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(55, 65, 81, 0.8)', borderRadius: 8, marginLeft: 8 },
   historyItem: { backgroundColor: '#1E293B', padding: 16, borderRadius: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, borderColor: '#334155', borderWidth: 1 },
   jokerItem: { backgroundColor: 'rgba(88, 28, 135, 0.2)', borderColor: 'rgba(217, 70, 239, 0.3)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -4674,19 +4711,12 @@ const styles = StyleSheet.create({
   settingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
   settingLabel: { color: '#CBD5E1', fontSize: 16 },
   settingInput: { backgroundColor: '#0F172A', color: 'white', padding: 8, borderRadius: 8, width: 80, textAlign: 'center' },
-  timeSelectBtn: { backgroundColor: '#0F172A', padding: 10, borderRadius: 8, width: 90, alignItems: 'center' },
+  timeSelectBtn: { backgroundColor: '#0F172A', padding: 10, minHeight: 48, justifyContent: 'center', borderRadius: 8, width: 90, alignItems: 'center' },
   timeSelectText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
-  testBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, padding: 10, backgroundColor: 'rgba(249, 115, 22, 0.1)', borderRadius: 8 },
+  testBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, padding: 10, minHeight: 48, backgroundColor: 'rgba(249, 115, 22, 0.1)', borderRadius: 8 },
   testBtnText: { color: '#FF6D00', fontWeight: 'bold' },
   lockedRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  tabBar: { flexDirection: 'row', backgroundColor: '#243044', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', paddingTop: 6, position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'flex-end', borderTopLeftRadius: 18, borderTopRightRadius: 18, elevation: 24 },
-  tabItem: { flex: 1, alignItems: 'center', gap: 2, paddingBottom: 2 },
-  tabItemHome: { flex: 1, alignItems: 'center', gap: 2, paddingBottom: 2, marginTop: -10 },
-  tabPill: { paddingHorizontal: 18, paddingVertical: 5, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  tabPillActive: { backgroundColor: 'rgba(255, 109, 0, 0.15)' },
-  tabHomeBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#334155', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#0F172A' },
-  tabLabel: { color: '#64748B', fontSize: 14, fontWeight: '500' },
-  tabLabelActive: { color: '#FF6D00', fontSize: 14, fontWeight: '700' },
+  tabBar: { flexDirection: 'row', backgroundColor: '#1A2436', position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'stretch', borderTopLeftRadius: 28, borderTopRightRadius: 28, elevation: 3 },
   migrationBtn: { backgroundColor: '#059669', padding: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10 },
   migrationBtnText: { color: 'white', fontWeight: 'bold' },
   vacationBtn: { padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 10 },

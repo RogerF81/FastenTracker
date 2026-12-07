@@ -1,74 +1,91 @@
 # FastenTracker
 
-Eine schlanke, datenschutzfreundliche **Intervallfasten-App für Android**, gebaut mit React Native (Expo) und TypeScript. Alle Daten bleiben lokal auf dem Gerät – keine Cloud, keine Konten, keine Werbung, kein Tracking.
+A privacy-friendly **intermittent fasting tracker for Android**, built with React Native (Expo). All data stays on your device: no account, no cloud, no ads, no tracking.
 
-> **Hinweis:** Dies ist ein privates Hobby-Projekt, das für den persönlichen Gebrauch entwickelt wurde. Es wird ohne Gewähr und ohne Support-Versprechen veröffentlicht (siehe [Lizenz](#lizenz)).
+> This is a personal hobby project. It is shared as-is, without warranty or support commitments (see [License](#license)).
 
----
+## Download
 
-## Funktionen
+Get the latest APK from the [Releases](https://github.com/RogerF81/FastenTracker/releases) page and install it on your Android device (you may need to allow installing apps from unknown sources).
 
-- **Fasten-Timer** mit frei wählbarem Ziel (z. B. 16:8, 18:6) und Anzeige der aktuellen Fasten-Phase (Verdauung → Glykogen-Abbau → Fettverbrennung → Ketose → Autophagie)
-- **Serien-System (Streak):** Jeder erfolgreiche Fastentag verlängert deine Serie
-- **Joker-System:** Verdiene Joker durch konstantes Fasten und setze sie ein, um deine Serie an einem Ausnahmetag zu retten
-  - Basis: +1 Joker pro 7 gefastete Tage
-  - Bonus-Joker für besondere Leistungen (4 Wochen am Stück, Überstunden-Wochen, perfekte Wochen, persönliche Rekorde, App-Jahrestag)
-  - Joker verfallen abhängig von der Streak-Länge – langfristiges Fasten wird belohnt
-- **Gnadenfrist:** Einmal pro Woche zählt ein knapp verfehltes Ziel trotzdem als Erfolg
-- **Urlaubsmodus:** Pausiere das Fasten geschützt (max. 3× / 6 Wochen pro Jahr), ohne die Serie zu verlieren
-- **Ausführliche Statistiken:** Trefferquote, Median-Dauer, Konsistenz-Score, Wochentag-Analyse, Monats- und Trend-Auswertungen, persönlicher Fasten-Coach
-- **CSV-Export** der Fastenhistorie für externe Analyse (z. B. mit einem KI-Modell)
-- **Mehrsprachig:** Automatische Erkennung der Gerätesprache (Deutsch / Englisch)
-- **Lokale Erinnerungen** für Fasten-Start/-Ende
+**Updating from a build before 3.1.0:** APKs are now signed with a release key, so they cannot be installed over older builds. Export a backup in the app, uninstall the old version, install the new one and restore the backup.
 
----
+## Features
 
-## Technischer Stack
+**Fasting**
+- Fasting timer with a configurable goal (e.g. 16:8, 18:6) and the current fasting phase
+- Optional fixed fasting window with reminders before start and end
+- Up to 10 minutes short of your goal still counts as a full fast
 
-- **React Native** mit **Expo** (SDK 53/54)
-- **TypeScript**
-- **AsyncStorage** für lokale Persistenz
-- **expo-notifications** für lokale Benachrichtigungen
-- **i18n-js** + **expo-localization** für die Mehrsprachigkeit
-- Plattform: **Android** (entwickelt und getestet auf Pixel 9 / Android 16)
+**Streak & jokers**
+- Every successful fasting day extends your streak
+- Jokers save your streak on an off day (max. 3 per week)
+- Earn jokers: +1 per 7 fasting days, plus bonuses for 90 days in a row, overtime weeks, 7 days without a joker, new personal records and your app anniversary
+- Earned jokers expire depending on your streak length; a joker history with a balance chart and forecast shows where they come from and go
+- Grace period: once a week, missing your goal by up to 1 hour still counts
 
----
+**Vacation mode**
+- Protects your streak while you're away: up to 5 vacations and 42 days per year, 3–21 days each
 
-## Lokales Setup
+**Statistics**
+- Success rate, median duration, consistency score, weekday analysis, monthly trends
+- Weekly report comparing key metrics with the previous week, with a notification every Monday at 10:00
+
+**Data**
+- Full backup and restore of all app data as a JSON file, with an optional weekly backup reminder
+- Optional Health Connect sync: writes each fasting start as "last meal" so other apps can use it
+- German and English, following your device language
+
+## Privacy
+
+FastenTracker stores everything locally on your device. There is no server communication, no analytics and no third-party sharing. Backups are only created when you choose to, and you decide where to keep them. Health Connect sync is off by default; when enabled, data is written to Health Connect on your device only.
+
+## Building from source
+
+Requirements: Node.js, Android Studio with an Android SDK, and an Android device or emulator.
 
 ```bash
-# Repository klonen
-git clone https://github.com/RogerF81/fastentracker.git
-cd fastentracker
-
-# Abhängigkeiten installieren
+git clone https://github.com/RogerF81/FastenTracker.git
+cd FastenTracker
 npm install
-
-# Entwicklungsserver starten
-npx expo start
+npx expo run:android
 ```
 
-Für einen lokalen Android-Build wird Android Studio mit einem konfigurierten SDK benötigt. Das Projekt nutzt einen lokalen Keystore zum Signieren der Release-APK; dieser ist aus Sicherheitsgründen **nicht** Teil des Repositorys (siehe `.gitignore`).
+The app uses native modules (e.g. Health Connect), so it does not run in Expo Go.
 
----
+### Signed release build
 
-## Projektstruktur
+Release builds require your own keystore. Add its details to `android/local.properties` (this file is git-ignored and must never be committed):
 
-| Datei              | Beschreibung                                            |
-| ------------------ | ------------------------------------------------------- |
-| `index.tsx`        | Hauptkomponente – gesamte App-Logik und UI              |
-| `translations.js`  | i18n-Übersetzungstabelle (Deutsch / Englisch)           |
+```properties
+signing.storeFile=/absolute/path/to/your.jks
+signing.storePassword=...
+signing.keyAlias=...
+signing.keyPassword=...
+```
 
----
+Then build:
 
-## Datenschutz
+```bash
+cd android
+./gradlew assembleRelease
+```
 
-FastenTracker speichert **alle Daten ausschließlich lokal** auf dem Gerät. Es gibt keine Server-Kommunikation, keine Analyse-Tools und keine Weitergabe an Dritte. Der CSV-Export erfolgt manuell und bleibt vollständig unter deiner Kontrolle.
+The APK is written to `android/app/build/outputs/apk/release/`. Without signing details, the release build stops with an error instead of falling back to the debug key.
 
----
+## Project structure
 
-## Lizenz
+| Path | Description |
+| --- | --- |
+| `app/(tabs)/index.tsx` | Main component: app logic and UI |
+| `app/(tabs)/translations.js` | Translations (German / English) |
+| `lib/healthConnectSync.ts` | Optional Health Connect sync |
+| `android/` | Native Android project |
 
-Veröffentlicht unter der **MIT-Lizenz** – siehe [LICENSE](LICENSE).
+## Tech stack
 
-Das bedeutet: Du darfst den Code frei nutzen, verändern und weitergeben, solange der Copyright-Hinweis erhalten bleibt. Die Software wird ohne jegliche Gewährleistung bereitgestellt.
+React Native with Expo · AsyncStorage · expo-notifications · react-native-health-connect · i18n-js with expo-localization · Android only (developed on a Pixel 9 with Android 16)
+
+## License
+
+Released under the [MIT License](LICENSE).
