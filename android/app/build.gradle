@@ -21,7 +21,7 @@ react {
     bundleCommand = "export:embed"
 
     /* Folders */
-     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
+    //   The root of your project, i.e. where "package.json" lives. Default is '../..'
     // root = file("../../")
     //   The folder where the react-native NPM package is. Default is ../../node_modules/react-native
     // reactNativeDir = file("../../node_modules/react-native")
@@ -82,6 +82,20 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 def buildTime = new Date().format("yyyyMMdd_HHmm")
 
+/**
+ * Release-Signatur aus android/local.properties (per .gitignore ausgeschlossen, kommt nie ins Repo):
+ *   signing.storeFile=C:/Pfad/zu/fastentracker.jks
+ *   signing.storePassword=...
+ *   signing.keyAlias=...
+ *   signing.keyPassword=...
+ */
+def localProps = new Properties()
+def localPropsFile = rootProject.file("local.properties")
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { localProps.load(it) }
+}
+def hasReleaseSigning = localProps.getProperty("signing.storeFile") != null
+
 android {
     ndkVersion = rootProject.ext.ndkVersion
 
@@ -94,7 +108,7 @@ android {
         minSdk = rootProject.ext.minSdkVersion
         targetSdk = rootProject.ext.targetSdkVersion
         versionCode = Integer.parseInt(new Date().format("yyyyMMdd"))
-        versionName = "3.0.0_" + new Date().format("yyyyMMdd_HHmm")
+        versionName = "3.1.0_" + new Date().format("yyyyMMdd_HHmm")
 
         buildConfigField("String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\"")
     }
@@ -109,15 +123,26 @@ android {
             keyAlias = 'androiddebugkey'
             keyPassword = 'android'
         }
+        if (hasReleaseSigning) {
+            release {
+                storeFile = file(localProps.getProperty("signing.storeFile"))
+                storePassword = localProps.getProperty("signing.storePassword")
+                keyAlias = localProps.getProperty("signing.keyAlias")
+                keyPassword = localProps.getProperty("signing.keyPassword")
+            }
+        }
     }
+
+
     buildTypes {
         debug {
             signingConfig = signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig = signingConfigs.debug
+            // Eigener Schlüssel aus local.properties. Fehlt er, wird nur als Fallback mit dem
+            // Debug-Schlüssel signiert – ein solcher Build lässt sich NICHT über eine mit dem
+            // eigenen Schlüssel signierte App installieren (Signaturen müssen übereinstimmen).
+            signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             def enableShrinkResources = (findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: false).toBoolean()
             shrinkResources = enableShrinkResources.toBoolean()
             minifyEnabled = enableMinifyInReleaseBuilds
@@ -158,6 +183,15 @@ android {
         // Ex: android.packaging.pickFirsts += '**/SCCS/**'
         options.each {
             android.packaging[prop] += it
+        }
+    }
+}
+
+// Release-Builds ohne eigenen Schlüssel abbrechen, statt still mit dem Debug-Schlüssel zu signieren
+tasks.matching { it.name in ["assembleRelease", "bundleRelease", "packageRelease"] }.configureEach {
+    doFirst {
+        if (!hasReleaseSigning) {
+            throw new GradleException("Release-Signatur fehlt: signing.* in android/local.properties eintragen.")
         }
     }
 }

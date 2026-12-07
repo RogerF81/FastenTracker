@@ -2,7 +2,7 @@
   "expo": {
     "name": "FastenTracker",
     "slug": "FastenTracker",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fastentracker",
@@ -56,9 +56,9 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26,
-            "compileSdkVersion": 36,
-            "targetSdkVersion": 36
+            "minSdkVersion": 31,
+            "compileSdkVersion": 37,
+            "targetSdkVersion": 37
           }
         }
       ]
