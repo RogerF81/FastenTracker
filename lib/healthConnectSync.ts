@@ -13,6 +13,13 @@
  *   (deleteRecordsByUuids hängt in der Bibliothek teils, Issue #161) — offene Löschungen werden
  *   gemerkt und beim nächsten Abgleich erneut versucht.
  * - Nur die letzten 35 Tage werden abgeglichen; ältere Einträge bleiben unangetastet.
+ *
+ * Dez 2026 — zusätzlich FASTENENDE und JOKER-Tage (gleicher Upsert-Mechanismus, eigene IDs):
+ *   "fasten_end_d_<Tag>"   name "Fastenende" zum Zeitpunkt des Fastenendes (erste Mahlzeit)
+ *   "fasten_joker_d_<Tag>" name "Joker", 12:00 Uhr des Tages
+ * OmniHealth unterscheidet die Einträge über `name` und berechnet daraus Fastendauer und
+ * Essfenster. WICHTIG: OmniHealth ab Dez 2026 zuerst aktualisieren — ältere Versionen lesen
+ * jeden FastenTracker-Eintrag als "letzte Mahlzeit".
  */
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -27,6 +34,10 @@ const KEY_OLD      = 'hcMealIds_v1';        // Einträge der ersten Version (ID 
 const KEY_ASKED    = 'hcMealAsked_v1';
 const WINDOW_DAYS  = 35;
 const PREFIX       = 'fasten_meal_d_';
+const PREFIX_END   = 'fasten_end_d_';
+const PREFIX_JOKER = 'fasten_joker_d_';
+const NAME_OF      = { [PREFIX]: 'Fastenstart', [PREFIX_END]: 'Fastenende', [PREFIX_JOKER]: 'Joker' };
+const prefixOf     = (id) => [PREFIX_END, PREFIX_JOKER, PREFIX].find(p => id.startsWith(p)) || PREFIX;
 const PERM         = { accessType: 'write', recordType: 'Nutrition' };
 
 const withTimeout = (p, ms = 10000) =>
@@ -46,9 +57,15 @@ const readJson = async (key, fallback) => {
 };
 
 let running = false;
+// Kommt ein Aufruf, während noch ein Abgleich läuft (z. B. hängendes Löschen, bis 10 s), wird er
+// NICHT verworfen, sondern danach mit dem neuesten Stand nachgeholt. Vorher ging eine Startzeit-
+// Änderung in diesem Fenster verloren und Health Connect behielt den alten Wert.
+let queued = null;
 
-export async function syncLastMeals(history, isFasting, startTime, { askPermission = false } = {}) {
-  if (Platform.OS !== 'android' || running) return;
+export async function syncLastMeals(history, isFasting, startTime, opts = {}) {
+  if (Platform.OS !== 'android') return;
+  if (running) { queued = [history, isFasting, startTime, opts]; return; }
+  const { askPermission = false } = opts;
   running = true;
   try {
     const status = await getSdkStatus();
@@ -65,19 +82,34 @@ export async function syncLastMeals(history, isFasting, startTime, { askPermissi
     const now = Date.now();
     const cutoff = now - WINDOW_DAYS * 86400000;
 
-    // Gewünschter Stand: je Kalendertag der späteste Fastenbeginn
-    const starts = [];
+    // Gewünschter Stand: je Kalendertag der späteste Fastenbeginn, das späteste Fastenende
+    // und ein Joker-Marker. Felder laut index.tsx (abgeglichen 2.12.2026):
+    //   Fasten: { type: 'fast', start, end, ... }  — das laufende Fasten steht NICHT in der
+    //           History, sondern kommt über isFasting/startTime
+    //   Joker:  { type: 'joker', start = end = Einlösezeitpunkt } — Tag = lokales Datum von end
+    //           (wie im Duplicate-Guard in index.tsx)
+    // Urlaubstage (type 'vacation') werden bewusst NICHT geschrieben: OmniHealth erkennt Urlaub
+    // selbst, und ein Urlaubstag sagt nichts über das Essverhalten.
+    const starts = [], ends = [], jokers = [];
     for (const e of history || []) {
       if (e.type === 'fast' && e.start) starts.push(new Date(e.start).getTime());
+      if (e.type === 'fast' && e.end)   ends.push(new Date(e.end).getTime());
+      if (e.type === 'joker') {
+        const t = e.end || e.start;
+        if (t) jokers.push(new Date(`${localDay(new Date(t).getTime())}T12:00:00`).getTime());
+      }
     }
     if (isFasting && startTime) starts.push(new Date(startTime).getTime());
     const desired = {};
-    for (const raw of starts) {
+    const add = (prefix, raw) => {
       const ms = Math.floor(raw / 60000) * 60000;
-      if (ms < cutoff || ms > now) continue;
-      const id = PREFIX + localDay(ms);
+      if (ms < cutoff || ms > now) return;
+      const id = prefix + localDay(ms);
       if (!desired[id] || ms > desired[id]) desired[id] = ms;
-    }
+    };
+    starts.forEach(ms => add(PREFIX, ms));
+    ends.forEach(ms => add(PREFIX_END, ms));
+    jokers.forEach(ms => add(PREFIX_JOKER, ms));
 
     const prev = await readJson(KEY_WRITTEN, {});
     let pending = await readJson(KEY_PENDING, []);
@@ -97,7 +129,7 @@ export async function syncLastMeals(history, isFasting, startTime, { askPermissi
         recordType: 'Nutrition',
         startTime: new Date(desired[id] - 60000).toISOString(),
         endTime: new Date(desired[id]).toISOString(),
-        name: 'Fastenstart',
+        name: NAME_OF[prefixOf(id)],
         mealType: 0, // unbekannt
         metadata: { clientRecordId: id, clientRecordVersion: now },
       }))));
@@ -106,7 +138,7 @@ export async function syncLastMeals(history, isFasting, startTime, { askPermissi
     await AsyncStorage.setItem(KEY_WRITTEN, JSON.stringify(desired));
 
     // 2) Löschen — Tage ohne Fastenbeginn mehr (nur im Fenster) plus offene Altlasten
-    const dayOf = (id) => new Date(`${id.slice(PREFIX.length)}T12:00:00`).getTime();
+    const dayOf = (id) => new Date(`${id.slice(prefixOf(id).length)}T12:00:00`).getTime();
     const vanished = Object.keys(prev).filter(id => !desired[id] && dayOf(id) >= cutoff);
     pending = [...new Set([...pending, ...vanished])].filter(id => !desired[id]);
     if (pending.length) {
@@ -118,5 +150,10 @@ export async function syncLastMeals(history, isFasting, startTime, { askPermissi
     console.warn('HC-Sync Mahlzeiten:', e?.message);
   } finally {
     running = false;
+    if (queued) {
+      const args = queued;
+      queued = null;
+      syncLastMeals(...args);
+    }
   }
 }
