@@ -53,7 +53,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,11 +78,11 @@ fun HistoryScreen(vm: AppViewModel, s: AppState) {
     var editing by remember { mutableStateOf<FastEntry?>(null) }
     var adding by remember { mutableStateOf(false) }
     var showBonus by remember { mutableStateOf(false) }
-    var logOpen by rememberSaveable { mutableStateOf(false) }
-    var entriesOpen by rememberSaveable { mutableStateOf(true) }
+    var logOpen by rememberPersistentFlag("history.log", false)
+    var entriesOpen by rememberPersistentFlag("history.entries", true)
     val engine = vm.engine
 
-    var weekOpen by rememberSaveable { mutableStateOf(true) }
+    var weekOpen by rememberPersistentFlag("history.week", true)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         item {
@@ -237,7 +238,7 @@ private fun reasonLabel(reason: String): Int = when (reason) {
 @Composable
 private fun JokerLog(vm: AppViewModel, s: AppState) {
     val now = vm.engine.now()
-    var showValidity by rememberSaveable { mutableStateOf(false) }
+    var showValidity by rememberPersistentFlag("history.jokerValidity", false)
     FtCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().background(Color(0xFF243044), RoundedCornerShape(20.dp)).padding(16.dp)) {
             JokerBalanceChart(vm, s)
@@ -381,8 +382,11 @@ private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
                     Text(
                         if (b.isCurrent) tr(R.string.jokerChartToday) else "${b.weekStart.dayOfMonth}.${b.weekStart.monthValue}.",
                         color = if (b.isCurrent) FtColors.Orange else Color(0xFF64748B), fontSize = 10.sp, maxLines = 1,
+                        softWrap = false, overflow = TextOverflow.Visible,
                         fontWeight = if (b.isCurrent) FontWeight.Bold else FontWeight.Normal,
-                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        // Schmale Spalten (9 Wochen): „30.11.“ darf mittig in den Abstand ragen statt „30.1“ zu zeigen
+                        modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
                     )
                 }
             }
