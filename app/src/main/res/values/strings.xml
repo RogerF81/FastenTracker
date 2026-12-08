@@ -1,0 +1,523 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert aus translations.js der RN-Version (+ Ergänzungen für v4). Platzhalter %{name} werden in ui/Text.kt ersetzt. -->
+<resources>
+    <string name="tabHome" formatted="false">"Home"</string>
+    <string name="tabStats" formatted="false">"Stats"</string>
+    <string name="tabHistory" formatted="false">"History"</string>
+    <string name="homeSerie" formatted="false">"STREAK"</string>
+    <string name="homeVacation" formatted="false">"VACATION"</string>
+    <string name="homeDays" formatted="false">"Days"</string>
+    <string name="homeJoker" formatted="false">"JOKER"</string>
+    <string name="homePieces" formatted="false">"pcs"</string>
+    <string name="homeVacationActiveBanner" formatted="false">"🌴 Vacation mode active – tap for details"</string>
+    <string name="homeVacationPlanned" formatted="false">"🌴 Vacation planned: %{start} – %{end}"</string>
+    <string name="phaseReady" formatted="false">"READY"</string>
+    <string name="phaseGo" formatted="false">"Go!"</string>
+    <string name="phaseDigestion" formatted="false">"DIGESTION"</string>
+    <string name="phaseBloodSugar" formatted="false">"BLOOD SUGAR DROPS"</string>
+    <string name="phaseGlycogen" formatted="false">"GLYCOGEN DEPLETION"</string>
+    <string name="phaseFatBurn" formatted="false">"FAT BURNING"</string>
+    <string name="phaseKetosis" formatted="false">"GOAL REACHED: KETOSIS"</string>
+    <string name="phaseDeepKetosis" formatted="false">"DEEP KETOSIS"</string>
+    <string name="phaseAutophagy" formatted="false">"AUTOPHAGY"</string>
+    <string name="phaseEating" formatted="false">"EATING WINDOW"</string>
+    <string name="circleGoal" formatted="false">"Goal: %{hours} hrs"</string>
+    <string name="circleGoalAt" formatted="false">"Goal: %{hours} hrs · %{time}"</string>
+    <string name="windowRange" formatted="false">"%{start} – %{end}"</string>
+    <string name="vacationBannerDetail" formatted="false">"%{days} %{dayWord} of vacation left\nEnds on %{date}\n\nYour streak is protected during vacation."</string>
+    <string name="daySingular" formatted="false">"day"</string>
+    <string name="dayPlural" formatted="false">"days"</string>
+    <string name="btnKeep" formatted="false">"Keep"</string>
+    <string name="btnDiscard" formatted="false">"Discard"</string>
+    <string name="circleRemaining" formatted="false">"%{time} left"</string>
+    <string name="circleVacationLabel" formatted="false">"VACATION MODE"</string>
+    <string name="circleVacationSub" formatted="false">"Streak protected"</string>
+    <string name="circleJokerLabel" formatted="false">"JOKER PENDING"</string>
+    <string name="circleJokerSub" formatted="false">"saved for tomorrow"</string>
+    <string name="targetChoose" formatted="false">"CHOOSE GOAL"</string>
+    <string name="btnStartFasting" formatted="false">"Start Fasting"</string>
+    <string name="btnStopFasting" formatted="false">"End Fasting"</string>
+    <string name="btnStartEating" formatted="false">"Start eating window manually"</string>
+    <string name="btnUseJoker" formatted="false">"Use Joker"</string>
+    <string name="startedAt" formatted="false">"Started: %{time}"</string>
+    <string name="jokerPendingTitle" formatted="false">"Joker Pending 🎟️"</string>
+    <string name="jokerPendingDesc" formatted="false">"Your streak is protected for tomorrow.\nThe Joker will be applied automatically on your next app start."</string>
+    <string name="jokerPendingDiscard" formatted="false">"Discard Joker"</string>
+    <string name="historyTitle" formatted="false">"History"</string>
+    <string name="historyBtnNew" formatted="false">"New"</string>
+    <string name="historyWeekProgress" formatted="false">"Weekly Progress"</string>
+    <string name="historySuccessDays" formatted="false">"Successful days this week: %{days}"</string>
+    <string name="jokerProgressLabel" formatted="false">"Fasted days until next joker: %{count}/7"</string>
+    <string name="historyDaysToJoker" formatted="false">"%{days} days left until your next Joker!"</string>
+    <string name="historyDaysToJokerSingle" formatted="false">"1 day left until your next Joker!"</string>
+    <string name="historyStartToEarn" formatted="false">"Start your streak to earn Jokers!"</string>
+    <string name="historyEntries" formatted="false">"Entries (%{count})"</string>
+    <string name="historyEntryVacation" formatted="false">"Vacation"</string>
+    <string name="historyEntryJoker" formatted="false">"Joker used"</string>
+    <string name="statsTitle" formatted="false">"Statistics"</string>
+    <string name="statsLongestStreak" formatted="false">"Longest Streak"</string>
+    <string name="statsTotalHours" formatted="false">"Fasted with FastenTracker"</string>
+    <string name="statsAvg30" formatted="false">"Avg last 30 days"</string>
+    <string name="statsHitRate" formatted="false">"Success Rate"</string>
+    <string name="statsPR" formatted="false">"🏅 Personal Record"</string>
+    <string name="statsAdvTitle" formatted="false">"Advanced Statistics"</string>
+    <string name="statsMedian" formatted="false">"Median Duration"</string>
+    <string name="statsConsistency" formatted="false">"Consistency Score ⓘ"</string>
+    <string name="statsAvgStart" formatted="false">"Avg Fasting Start"</string>
+    <string name="statsAvgEnd" formatted="false">"Avg Eating Start"</string>
+    <string name="statsJokerUsed" formatted="false">"🎟️ Jokers used"</string>
+    <string name="statsMonthOverview" formatted="false">"📅 THIS MONTH"</string>
+    <string name="statsMonthSuccess" formatted="false">"Successes"</string>
+    <string name="statsMonthFails" formatted="false">"Fails"</string>
+    <string name="statsMonthNotTracked" formatted="false">"Not tracked"</string>
+    <string name="stats4WeekTrend" formatted="false">"📈 4-WEEK TREND"</string>
+    <string name="statsActivity" formatted="false">"🟩 ACTIVITY (Last 28 Days)"</string>
+    <string name="statsQuality" formatted="false">"⚡ FASTING QUALITY (last 14 days) ⓘ"</string>
+    <string name="statsWeekday" formatted="false">"📊 WEEKDAY ANALYSIS"</string>
+    <string name="statsMonthlyTrend" formatted="false">"📆 MONTHLY TREND (6 Months)"</string>
+    <string name="statsFastingStats" formatted="false">"Fasting Stats"</string>
+    <string name="reportTitle" formatted="false">"Weekly Report"</string>
+    <string name="reportWeekLabel" formatted="false">"Week %{week} · %{from} – %{to}"</string>
+    <string name="reportRunning" formatted="false">"current week"</string>
+    <string name="reportVsPrev" formatted="false">"compared to last week"</string>
+    <string name="reportNoData" formatted="false">"No fasting data this week."</string>
+    <string name="reportInsightsTitle" formatted="false">"Insights"</string>
+    <string name="reportAvgDuration" formatted="false">"Avg fast duration"</string>
+    <string name="reportGoalDays" formatted="false">"Goal reached"</string>
+    <string name="reportGoalDaysValue" formatted="false">"%{done}/%{total} days"</string>
+    <string name="reportAvgStart" formatted="false">"Avg fast start"</string>
+    <string name="reportAvgEnd" formatted="false">"Avg fast end"</string>
+    <string name="reportEatWindow" formatted="false">"Avg eating window"</string>
+    <string name="reportSpread" formatted="false">"Start time spread"</string>
+    <string name="reportSpreadValue" formatted="false">"±%{min} min"</string>
+    <string name="reportGrace" formatted="false">"Grace period"</string>
+    <string name="reportJokersUsed" formatted="false">"Jokers used"</string>
+    <string name="reportJokersEarned" formatted="false">"Jokers earned"</string>
+    <string name="reportJokersLost" formatted="false">"Jokers expired"</string>
+    <string name="reportJokerBalance" formatted="false">"Joker balance"</string>
+    <string name="reportMinUnit" formatted="false">"min"</string>
+    <string name="reportLater" formatted="false">"later"</string>
+    <string name="reportEarlier" formatted="false">"earlier"</string>
+    <string name="reportBestDay" formatted="false">"Longest fast: %{day} · %{dur}"</string>
+    <string name="reportWorstDay" formatted="false">"Shortest fast: %{day} · %{dur}"</string>
+    <string name="reportOvertimeReached" formatted="false">"⏱️ Overtime week achieved (+3 jokers)"</string>
+    <string name="reportOvertimeMissed" formatted="false">"⏱️ Overtime bonus: avg %{avg} hrs over %{count} fasts (needed: avg %{need} hrs over at least 6 fasts)"</string>
+    <string name="reportInsPerfect" formatted="false">"Goal reached on every countable day – strong week."</string>
+    <string name="reportInsBest8" formatted="false">"Longest average fast duration of the last 8 weeks."</string>
+    <string name="reportInsJokerHeavy" formatted="false">"%{n} jokers used but only %{earned} earned – your stock is shrinking."</string>
+    <string name="reportInsStartLaterWorse" formatted="false">"You started %{min} min later on average and reached fewer goals. Starting earlier pays off."</string>
+    <string name="reportInsStartShift" formatted="false">"Fast start on average %{min} min %{dir} than last week."</string>
+    <string name="reportInsGoalUp" formatted="false">"%{n} more goal day(s) than last week."</string>
+    <string name="reportInsGoalDown" formatted="false">"%{n} fewer goal day(s) than last week."</string>
+    <string name="reportInsDurUp" formatted="false">"Your fasts were on average %{min} min longer than last week."</string>
+    <string name="reportInsDurDown" formatted="false">"Your fasts were on average %{min} min shorter than last week."</string>
+    <string name="reportInsEatLong" formatted="false">"Your eating window averaged %{h} hrs – longer than your cycle intends (%{target} hrs)."</string>
+    <string name="reportInsIrregular" formatted="false">"Your start times vary by ±%{min} min – fixed times make fasting easier."</string>
+    <string name="reportInsRegular" formatted="false">"Very regular start times (±%{min} min)."</string>
+    <string name="reportInsJokerNone" formatted="false">"No joker and no grace period needed."</string>
+    <string name="reportInsNothing" formatted="false">"A solid, uneventful week."</string>
+    <string name="reportNotifTitle" formatted="false">"📋 Your weekly report is ready"</string>
+    <string name="reportNotifBody" formatted="false">"Week %{week}: tap to compare with last week."</string>
+    <string name="pickerNow" formatted="false">"Now"</string>
+    <string name="pickerNowTime" formatted="false">"Current time"</string>
+    <string name="notifChannelName" formatted="false">"FastenTracker reminders"</string>
+    <string name="notifTestBody" formatted="false">"Channel is active."</string>
+    <string name="backupDialogTitle" formatted="false">"Save backup"</string>
+    <string name="backupExportFailed" formatted="false">"Export failed: %{msg}"</string>
+    <string name="backupRestoreHint" formatted="false">"To restore, choose a saved backup file."</string>
+    <string name="restoreInvalidFile" formatted="false">"This file is not a FastenTracker backup."</string>
+    <string name="restoreConfirmTitle" formatted="false">"Warning ⚠️"</string>
+    <string name="restoreConfirmMsg" formatted="false">"All current data will be replaced by the backup. Continue?"</string>
+    <string name="restoreBtn" formatted="false">"Restore"</string>
+    <string name="restoreSuccessTitle" formatted="false">"Success ✓"</string>
+    <string name="restoreSuccessMsg" formatted="false">"Data restored successfully!"</string>
+    <string name="restoreFailed" formatted="false">"Restore failed: %{msg}"</string>
+    <string name="weekdaysShort" formatted="false">"Su,Mo,Tu,We,Th,Fr,Sa"</string>
+    <string name="weekdaysLong" formatted="false">"Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday"</string>
+    <string name="autoExportReminder" formatted="false">"Reminder every %{day} at %{time}. Tapping opens the backup save dialog."</string>
+    <string name="diagYes" formatted="false">"YES"</string>
+    <string name="diagNo" formatted="false">"NO"</string>
+    <string name="diagHeader" formatted="false">"Permission: %{perm}\nChannel: %{channel}\nFixed window: %{fixed}\nFasting active: %{fasting}\nEating active: %{eating}\nScheduled: %{total} (%{exp} export, %{other} timers)"</string>
+    <string name="diagImmediate" formatted="false">"immediately"</string>
+    <string name="diagWeekly" formatted="false">"%{day} %{time} (weekly)"</string>
+    <string name="diagUnknown" formatted="false">"unknown"</string>
+    <string name="diagAutoExport" formatted="false">"💾 Backup reminder:"</string>
+    <string name="diagNextTimers" formatted="false">"⏰ Next timers:"</string>
+    <string name="diagNone" formatted="false">"No reminders active."</string>
+    <string name="toastBackAgain" formatted="false">"Swipe again to exit"</string>
+    <string name="timeSuffix" formatted="false">""</string>
+    <string name="btnKeepEating" formatted="false">"Keep eating"</string>
+    <string name="btnEndAndFast" formatted="false">"End &amp; fast"</string>
+    <string name="notifVacationEndTitle" formatted="false">"Vacation over"</string>
+    <string name="notifVacationEndBody" formatted="false">"Time to get back on track!"</string>
+    <string name="streakCorrectionCalc" formatted="false">"Calculated from %{date}:"</string>
+    <string name="streakCorrectionHint" formatted="false">"Adjust the value or apply it directly. The last success day is set to yesterday."</string>
+    <string name="hcTitle" formatted="false">"Health Connect"</string>
+    <string name="hcInfo" formatted="false">"Writes the start of each fast as “last meal” to Health Connect so other apps can use it. Turning this off keeps entries already written."</string>
+    <string name="hcToggle" formatted="false">"Sync fasting start"</string>
+    <string name="statsOutlierUp" formatted="false">"↑ outliers above"</string>
+    <string name="statsOutlierDown" formatted="false">"↓ outliers below"</string>
+    <string name="consistencyInfoTitle" formatted="false">"Consistency score"</string>
+    <string name="consistencyInfoBody" formatted="false">"Measures how regularly you start fasting at the same time.\n\nCalculation: standard deviation of your start times → the lower the deviation, the higher the score.\n\n≥ 80: very regular\n50–79: fairly regular\n&lt; 50: irregular\n\nA high score means your body can adapt better to fasting thanks to a steady rhythm."</string>
+    <string name="consistencyMin3" formatted="false">"from 3 entries"</string>
+    <string name="consistencyHigh" formatted="false">"very regular"</string>
+    <string name="consistencyMid" formatted="false">"fairly regular"</string>
+    <string name="consistencyLow" formatted="false">"irregular"</string>
+    <string name="qualityInfoTitle" formatted="false">"⚡ Fasting quality score"</string>
+    <string name="qualityInfoBody" formatted="false">"Composition (based on the last 14 days):\n\n✅ Success rate: 60 points\nShare of successfully completed fasting days.\n\n🛡️ Grace rate: 15 points\nRare use of the grace period = higher score.\n\n🎟️ Joker rate: 15 points\nRare joker use = higher score.\n\n✂️ Abort rate: 10 points\nFew early aborts = higher score.\n\nRating:\n≥ 80: Excellent\n65–79: Good\n55–64: Solid\n&lt; 55: Needs improvement"</string>
+    <string name="monthSingular" formatted="false">"month"</string>
+    <string name="monthPlural" formatted="false">"months"</string>
+    <string name="weekSingular" formatted="false">"week"</string>
+    <string name="weekPlural" formatted="false">"weeks"</string>
+    <string name="streakAllTimeHigh" formatted="false">"🎉 You\'re at your all-time high!"</string>
+    <string name="streakToRecord" formatted="false">"%{days} days to your record"</string>
+    <string name="statsPerMonth" formatted="false">"avg %{n}/month"</string>
+    <string name="statsMonthSuccessOf" formatted="false">"%{done} of %{total} days successful"</string>
+    <string name="qualityExcellent" formatted="false">"Excellent"</string>
+    <string name="qualityGood" formatted="false">"Good"</string>
+    <string name="qualitySolid" formatted="false">"Solid"</string>
+    <string name="qualityImprove" formatted="false">"Needs improvement"</string>
+    <string name="periodWeek" formatted="false">"Week"</string>
+    <string name="periodMonth" formatted="false">"Month"</string>
+    <string name="periodYear" formatted="false">"Year"</string>
+    <string name="periodAll" formatted="false">"All"</string>
+    <string name="settingsAutoBackupTitle" formatted="false">"Automatic backup"</string>
+    <string name="autoBackupInfo" formatted="false">"Reminds you weekly to back up. Tapping the notification creates the backup file, which you can save e.g. to Google Drive."</string>
+    <string name="backupNotifTitle" formatted="false">"💾 Time for a backup"</string>
+    <string name="backupNotifBody" formatted="false">"Tap to back up your FastenTracker data."</string>
+    <string name="settingsTitle" formatted="false">"Settings"</string>
+    <string name="settingsGoal" formatted="false">"Fasting Goal"</string>
+    <string name="settingsHoursPerSession" formatted="false">"Hours per session"</string>
+    <string name="settingsCycle" formatted="false">"Fasting cycle: %{fast}:%{eat} (Fast:Eat)"</string>
+    <string name="settingsSchedule" formatted="false">"Fasting Schedule (fixed)"</string>
+    <string name="settingsUseFixed" formatted="false">"Use fixed window"</string>
+    <string name="settingsStart" formatted="false">"Fasting Start (Evening)"</string>
+    <string name="settingsEnd" formatted="false">"Fasting End (Morning)"</string>
+    <string name="settingsReminders" formatted="false">"Reminders"</string>
+    <string name="settingsPre60" formatted="false">"🔔 60 Min before"</string>
+    <string name="settingsPre30" formatted="false">"🔔 30 Min before"</string>
+    <string name="settingsExact" formatted="false">"⏰ On time"</string>
+    <string name="settingsTestNotif" formatted="false">"Send test notification"</string>
+    <string name="settingsDiag" formatted="false">"Diagnostics: Check status"</string>
+    <string name="settingsVacation" formatted="false">"Vacation"</string>
+    <string name="settingsVacationBtnPlan" formatted="false">"Plan / Start"</string>
+    <string name="settingsVacationBtnCancel" formatted="false">"Cancel"</string>
+    <string name="settingsVacationActive" formatted="false">"Active until: %{date}"</string>
+    <string name="settingsVacationPlanned" formatted="false">"Planned from: %{start} · to: %{end}"</string>
+    <string name="settingsVacationLimit" formatted="false">"Vacation days %{year}: %{used} of 42 used"</string>
+    <string name="settingsMigration" formatted="false">"Data Migration"</string>
+    <string name="settingsMigrationInfo" formatted="false">"In case you used another app before."</string>
+    <string name="settingsStreak" formatted="false">"Streak"</string>
+    <string name="settingsJokerTotal" formatted="false">"Total Jokers"</string>
+    <string name="settingsLock" formatted="false">"Lock"</string>
+    <string name="settingsBackupTitle" formatted="false">"Data Backup"</string>
+    <string name="settingsBackupBtn" formatted="false">"💾 Backup / Restore"</string>
+    <string name="settingsAutoExport" formatted="false">"🔁 Backup reminder"</string>
+    <string name="alertVacationEndedTitle" formatted="false">"Vacation ended"</string>
+    <string name="alertVacationEndedMsg" formatted="false">"Welcome back! Your streak is protected."</string>
+    <string name="alertEatingOverTitle" formatted="false">"Eating window over!"</string>
+    <string name="alertEatingOverMsg" formatted="false">"Your eating window is up. You can start fasting manually whenever you\'re ready. 💪"</string>
+    <string name="alertSentTitle" formatted="false">"Sent"</string>
+    <string name="alertSentMsg" formatted="false">"It should ring shortly."</string>
+    <string name="alertErrorTitle" formatted="false">"Error"</string>
+    <string name="alertDiagTitle" formatted="false">"Diagnostics"</string>
+    <string name="alertJokerUsedTitle" formatted="false">"Joker used! 🎟️"</string>
+    <string name="alertJokerUsedStreak" formatted="false">"Streak saved. Streak: %{streak} days."</string>
+    <string name="alertJokerUsedToday" formatted="false">"Your day has been saved.\nStreak: %{streak} days."</string>
+    <string name="alertGraceTitle" formatted="false">"Grace period! 🛡️"</string>
+    <string name="alertGraceMsg" formatted="false">"%{h}h %{m}min – close enough counts too. Once per week it does!"</string>
+    <string name="alertNearMissTitle" formatted="false">"Close miss"</string>
+    <string name="alertNearMissMsg" formatted="false">"%{h}h %{m}min – not quite there. Grace period and joker limit for this week are used up."</string>
+    <string name="alertStreakEndedTitle" formatted="false">"Streak ended"</string>
+    <string name="alertStreakEndedMsg" formatted="false">"Target not reached (%{h}h of %{target}h). Your streak now restarts."</string>
+    <string name="alertPityTitle" formatted="false">"Too bad"</string>
+    <string name="alertPityMsg" formatted="false">"Target not reached (%{h}h of %{target}h)."</string>
+    <string name="alertEndFastTitle" formatted="false">"End fasting"</string>
+    <string name="alertEndFastMsg" formatted="false">"Do you really want to end fasting?"</string>
+    <string name="alertEndEatingTitle" formatted="false">"End eating window"</string>
+    <string name="alertEndEatingMsg" formatted="false">"Do you want to end the eating window and start fasting?"</string>
+    <string name="alertNoJokersTitle" formatted="false">"No jokers"</string>
+    <string name="alertNoJokersMsg" formatted="false">"Unfortunately you have no jokers left."</string>
+    <string name="alertLimitReachedTitle" formatted="false">"Limit reached"</string>
+    <string name="alertLimitReachedMsg" formatted="false">"You\'ve already used 3 jokers this week."</string>
+    <string name="alertQueuedTitle" formatted="false">"Queued! 🎟️"</string>
+    <string name="alertQueuedMsg" formatted="false">"The joker has been queued for tomorrow and will be redeemed next time you open the app."</string>
+    <string name="alertUseJokerTitle" formatted="false">"Use joker?"</string>
+    <string name="alertUseJokerFasting" formatted="false">"You\'re currently fasting but haven\'t reached your target. End fasting and use a joker to save the day?"</string>
+    <string name="alertUseJokerIdle" formatted="false">"You haven\'t fasted successfully today. Use a joker to save today?"</string>
+    <string name="alertJokerUse" formatted="false">"🎟️ Use joker"</string>
+    <string name="alertCanceledTitle" formatted="false">"Canceled"</string>
+    <string name="alertCanceledMsg" formatted="false">"Your planned vacation was canceled and not counted."</string>
+    <string name="alertAbortTitle" formatted="false">"Aborted"</string>
+    <string name="alertAbortMsg" formatted="false">"Vacation ended on the same day. It will not be counted."</string>
+    <string name="alertWelcomeBackTitle" formatted="false">"Welcome back"</string>
+    <string name="alertWelcomeBackMsg" formatted="false">"You were on vacation for %{days} days."</string>
+    <string name="alertLimitTitle" formatted="false">"Limit"</string>
+    <string name="alertVacationEndAfterStart" formatted="false">"End must be after start."</string>
+    <string name="alertVacationMaxSingle" formatted="false">"A single vacation may last at most 3 weeks (21 days)."</string>
+    <string name="alertVacationMinSingle" formatted="false">"A vacation must last at least 3 days. Use a Joker for shorter breaks."</string>
+    <string name="alertVacationYearLimit" formatted="false">"Max. 5 vacations per year."</string>
+    <string name="alertVacationDaysLeft" formatted="false">"Only %{days} vacation days left this year (max. 42)."</string>
+    <string name="alertVacationFasting" formatted="false">"You\'re currently in vacation mode. Do you want to end your vacation early and start fasting now?"</string>
+    <string name="alertLockTitle" formatted="false">"Lock"</string>
+    <string name="alertLockMsg" formatted="false">"Sure? Only possible once."</string>
+    <string name="alertTimeCheckMsg" formatted="false">"Check the time"</string>
+    <string name="alertDeleteTitle" formatted="false">"Delete"</string>
+    <string name="alertDiscardJokerTitle" formatted="false">"Discard joker?"</string>
+    <string name="alertDiscardJokerMsg" formatted="false">"Really discard the queued joker?"</string>
+    <string name="alertInvalidNumberMsg" formatted="false">"Please enter a valid number."</string>
+    <string name="alertCorrectedTitle" formatted="false">"Corrected ✓"</string>
+    <string name="alertCorrectedMsg" formatted="false">"Streak: %{days} days"</string>
+    <string name="bonusRecord" formatted="false">"🏅 New record (%{duration}): +1"</string>
+    <string name="bonusOvertime" formatted="false">"⏱️ Overtime week: +3"</string>
+    <string name="bonusCleanRun" formatted="false">"✨ 7 days in a row without a joker: +%{count}"</string>
+    <string name="bonusTitle" formatted="false">"Bonus jokers! 🎉"</string>
+    <string name="jokerEarnedTitle" formatted="false">"Joker earned! 🎟️"</string>
+    <string name="jokerEarnedBase" formatted="false">"%{weeks} fasting weeks in a row! +1 joker."</string>
+    <string name="jokerEarned4Week" formatted="false">"\n🔥 4 weeks straight: +2 bonus jokers!"</string>
+    <string name="jokerPersistence90" formatted="false">"🔥 %{days} fasting days straight! +2 persistence jokers!"</string>
+    <string name="annualBonusTitle" formatted="false">"Anniversary bonus! 🎉"</string>
+    <string name="annualBonusMsg" formatted="false">"%{years} %{yearWord} of FastenTracker! +10 bonus jokers!"</string>
+    <string name="yearSingular" formatted="false">"year"</string>
+    <string name="yearPlural" formatted="false">"years"</string>
+    <string name="btnYes" formatted="false">"Yes"</string>
+    <string name="btnNo" formatted="false">"No"</string>
+    <string name="btnDelete" formatted="false">"Delete"</string>
+    <string name="alertNearMissJokerTitle" formatted="false">"Close miss 🛡️"</string>
+    <string name="alertNearMissJokerMsg" formatted="false">"%{h}h %{m}min – almost there! You\'ve already used your grace period this week.\n\nWould you like to use a joker to save your streak?"</string>
+    <string name="btnNoProblem" formatted="false">"No, that\'s fine"</string>
+    <string name="alertJokerRedeem" formatted="false">"Use joker 🎟️"</string>
+    <string name="alertGoalNotReachedTitle" formatted="false">"Target not reached"</string>
+    <string name="alertGoalNotReachedMsg" formatted="false">"%{h}h %{m}min of %{target}h.\n\nWould you like to use a joker to save your streak?"</string>
+    <string name="btnContinueFasting" formatted="false">"Keep fasting"</string>
+    <string name="btnEnd" formatted="false">"End"</string>
+    <string name="alertTooEarlyTitle" formatted="false">"⚠️ Caution: Ended too early"</string>
+    <string name="alertTooEarlyJokerMsg" formatted="false">"You\'re ending your fast too early!\n\nDo you want to use a joker? Otherwise your streak will be reset to 0."</string>
+    <string name="btnResetStreak" formatted="false">"Reset streak"</string>
+    <string name="alertJokerRedeemPrefix" formatted="false">"🎟️ Use joker"</string>
+    <string name="alertTooEarlyNoJokerMsg" formatted="false">"You won\'t reach your target and have no jokers left (or limit reached).\n\nYour streak will be reset to 0. Really abort?"</string>
+    <string name="btnCancelReset" formatted="false">"Abort &amp; reset"</string>
+    <string name="alertVacationAbortTitle" formatted="false">"End vacation?"</string>
+    <string name="btnKeepVacation" formatted="false">"Keep relaxing"</string>
+    <string name="btnEndVacationFast" formatted="false">"End vacation &amp; fast"</string>
+    <string name="jokerInfoTitle1" formatted="false">"🎟️ How the app and the"</string>
+    <string name="jokerInfoTitle2" formatted="false">"joker system work"</string>
+    <string name="jokerInfoEarnHead" formatted="false">"How do I earn jokers?"</string>
+    <string name="jokerInfoEarnBody" formatted="false">"For every 7 fasted days in a row you get +1 joker – steady and reliable. Vacation days do not count as fasting days."</string>
+    <string name="jokerInfoBonusHead" formatted="false">"Bonus jokers for special achievements"</string>
+    <string name="jokerInfoBonusBody" formatted="false">"  🔥 90 fasting days straight: +2\n  ⏱️ Overtime week – a calendar week with at least 6 fasts and on average ≥1 hr longer than your target: +3\n  ✨ 7 days in a row without a joker – 7 successful fasting days back to back, no joker and no grace period (independent of the calendar week, vacation pauses): +1\n  🏅 New personal record (longest session): +1\n  🎉 App anniversary: +10"</string>
+    <string name="jokerInfoVacationHead" formatted="false">"Vacation mode"</string>
+    <string name="jokerInfoVacationBody" formatted="false">"You can plan up to 5 vacations per year, 6 weeks (42 days) in total. Each vacation lasts at least 3 days and at most 3 weeks in a row (see settings). During vacation your streak is preserved and keeps growing while you don\'t fast and don\'t need to open the app. Vacation weeks do not count as fasting weeks, though."</string>
+    <string name="jokerInfoExpiryHead" formatted="false">"Expiry of earned jokers"</string>
+    <string name="jokerInfoExpiryBody" formatted="false">"Earned jokers have an expiry date – the longer your streak, the longer they stay valid:\n  · Streak under 60 days: no expiry\n  · 60–119 days: 30 days\n  · 120–183 days: 90 days\n  · 184–364 days: 180 days\n  · From 365 days: 274 days (¾ year)"</string>
+    <string name="jokerInfoImportHead" formatted="false">"Expiry of imported jokers"</string>
+    <string name="jokerInfoImportBody" formatted="false">"Jokers you brought over from another app gently decay over 365 days and are used up afterwards. In the first months you\'ll barely notice it."</string>
+    <string name="jokerInfoLimitHead" formatted="false">"Weekly limit"</string>
+    <string name="jokerInfoLimitBody" formatted="false">"You can use a maximum of 3 jokers per week. In addition, once per week a grace period is available if you miss your fasting target by at most 1 hour. Up to 10 minutes under the target counts as reached anyway."</string>
+    <string name="jokerInfoSupplyHead" formatted="false">"Supply grows and shrinks"</string>
+    <string name="jokerInfoSupplyBody" formatted="false">"Use few jokers and you build a larger reserve. Use more than you earn and it shrinks. There is no artificial minimum – only regular fasting keeps the reserve healthy."</string>
+    <string name="jokerInfoImportStatus" formatted="false">"Your import: %{remaining} of %{orig} jokers remaining\nExpires: %{date}"</string>
+    <string name="onboardWelcome" formatted="false">"Welcome! 👋"</string>
+    <string name="onboardStreakHead" formatted="false">"Streak"</string>
+    <string name="onboardStreakBody" formatted="false">"Reaching your fasting target each day extends your streak. Break a day and it starts over."</string>
+    <string name="onboardJokerBody" formatted="false">"Every 7th day you get jokers as a reward. Using a joker saves your streak on a day without fasting – max. 3× per week."</string>
+    <string name="onboardGraceBody" formatted="false">"Up to 10 min under your target counts as fully reached. Up to 1 hour under it, the grace period saves your day – max. once per week."</string>
+    <string name="onboardStart" formatted="false">"Let\'s go! 🚀"</string>
+    <string name="onboardJokerHead" formatted="false">"Joker 🎟️"</string>
+    <string name="onboardGraceHead" formatted="false">"Grace period 🛡️"</string>
+    <string name="migrationQuestion" formatted="false">"Would you like to import data (streak/jokers) from another app?"</string>
+    <string name="migrationCurrentStreak" formatted="false">"Current streak"</string>
+    <string name="migrationJokerCount" formatted="false">"Joker count"</string>
+    <string name="migrationApply" formatted="false">"Apply data &amp; start"</string>
+    <string name="vacationModalTitle" formatted="false">"Plan vacation"</string>
+    <string name="vacationModalSub" formatted="false">"Max. 5× per year · 3 days to 3 weeks per vacation · max. 6 weeks total"</string>
+    <string name="vacationModalStart" formatted="false">"Start vacation"</string>
+    <string name="backupExportInfo" formatted="false">"Export your data as JSON text and back it up externally. You can re-import it here if needed."</string>
+    <string name="btnExportShare" formatted="false">"Export 📤"</string>
+    <string name="streakCorrectionBtn" formatted="false">"Correct streak (emergency)"</string>
+    <string name="historyOriginInfo" formatted="false">"Started intermittent fasting: %{origin} · Using FastenTracker since: %{appStart}"</string>
+    <string name="statsLongestStreakCaps" formatted="false">"LONGEST STREAK"</string>
+    <string name="statsCalcDetailHint" formatted="false">"Tap for calculation details"</string>
+    <string name="statsEntriesShort" formatted="false">"Entries"</string>
+    <string name="statsNoDataRange" formatted="false">"No data for this period"</string>
+    <string name="statsGoalReached" formatted="false">"Goal reached"</string>
+    <string name="statsWeekdayShort" formatted="false">"Weekday"</string>
+    <string name="jokerQueueTitle" formatted="false">"Queue joker?"</string>
+    <string name="onboardSubtitle" formatted="false">"Briefly explained – the three core concepts:"</string>
+    <string name="backupShareInfo" formatted="false">"Export your data as a JSON file and share it e.g. via Google Drive, WhatsApp or email."</string>
+    <string name="streakCorrectionTitle" formatted="false">"⚠️ Correct streak"</string>
+    <string name="backupModalTitle" formatted="false">"💾 Data backup"</string>
+    <string name="notifTestTitle" formatted="false">"Test successful! 🎉"</string>
+    <string name="notifEatEndSoonTitle" formatted="false">"Eating window ends soon 🍽️"</string>
+    <string name="notifEatEnd60" formatted="false">"1h left – then fasting begins!"</string>
+    <string name="notifEatEnd30" formatted="false">"30 min left – then fasting begins!"</string>
+    <string name="notifFastEndSoonTitle" formatted="false">"Fasting ends soon 🏁"</string>
+    <string name="notifFastEnd60" formatted="false">"1h left to go!"</string>
+    <string name="notifFastEnd30" formatted="false">"30 min left to go!"</string>
+    <string name="notifFastStartTitle" formatted="false">"Fasting begins! 🔒"</string>
+    <string name="notifFastStartBody" formatted="false">"Put the food away, the timer is running."</string>
+    <string name="notifEatStartTitle" formatted="false">"Enjoy your meal! 🎉"</string>
+    <string name="notifEatStartBody" formatted="false">"You may eat again."</string>
+    <string name="notifSprintTitle" formatted="false">"Final stretch! 💪"</string>
+    <string name="notifSprint60" formatted="false">"Only 1h until %{hours}h."</string>
+    <string name="notifSprint30" formatted="false">"Only 30 min until %{hours}h."</string>
+    <string name="notifGoalTitle" formatted="false">"Goal reached! 🏆"</string>
+    <string name="notifGoalBody" formatted="false">"You completed %{hours}h. Enjoy your meal!"</string>
+    <string name="notifFastTimeTitle" formatted="false">"Fasting time! 🔒"</string>
+    <string name="notifFastTimeBody" formatted="false">"Your %{hours}h eating window is over."</string>
+    <string name="statsAvgStartTime" formatted="false">"Avg fasting start time"</string>
+    <string name="statsAvgEndTime" formatted="false">"Avg fasting end time"</string>
+    <string name="statsSuccess" formatted="false">"Success"</string>
+    <string name="statsAvgFastShort" formatted="false">"Avg fast"</string>
+    <string name="statsSuccessful" formatted="false">"Successful"</string>
+    <string name="statsSuccessRate" formatted="false">"Success rate"</string>
+    <string name="statsSeriesOverview" formatted="false">"🔥 Streak overview"</string>
+    <string name="onboardSkip" formatted="false">"Skip (start fresh)"</string>
+    <string name="btnExportShareFull" formatted="false">"📤  Export &amp; share"</string>
+    <string name="btnPickBackup" formatted="false">"📥  Choose backup file"</string>
+    <string name="alertJokerRedeemedTitle" formatted="false">"Joker redeemed! 🎟️"</string>
+    <string name="jokerQueueTomorrowMsg" formatted="false">"Today is already successful. Would you like to queue a joker for TOMORROW?"</string>
+    <string name="vacationPlannedTitle" formatted="false">"Vacation planned ✓"</string>
+    <string name="vacationStartedTitle" formatted="false">"Enjoy your vacation! 🌴"</string>
+    <string name="vacationProtectedUntil" formatted="false">"Your streak is protected until %{date}."</string>
+    <string name="vacationProtectedFrom" formatted="false">"Your streak will be protected automatically from then on."</string>
+    <string name="vacationPlannedFromTo" formatted="false">"Vacation set from %{start} to %{end}. Your streak will be protected automatically from then on."</string>
+    <string name="deleteJokerEntryMsg" formatted="false">"Delete joker entry? The joker will be refunded."</string>
+    <string name="deleteEntryMsg" formatted="false">"Really delete this entry?"</string>
+    <string name="vacationActiveTitle" formatted="false">"🌴 Vacation mode active"</string>
+    <string name="statsPRCaps" formatted="false">"🏅 PERSONAL RECORD"</string>
+    <string name="statsLongestCaps" formatted="false">"🏆 LONGEST STREAK"</string>
+    <string name="statsAvgOvershoot" formatted="false">"📏 AVG OVERSHOOT ON SUCCESS"</string>
+    <string name="timeLabel" formatted="false">"Time"</string>
+    <string name="statsNotReachedNoEntry" formatted="false">"Not reached / no entry"</string>
+    <string name="statsNotReached" formatted="false">"Not reached"</string>
+    <string name="trendPositive" formatted="false">"↑ Trend positive"</string>
+    <string name="trendNegative" formatted="false">"↓ Trend negative"</string>
+    <string name="trendStable" formatted="false">"→ Stable"</string>
+    <string name="startTimeLabel" formatted="false">"Start time"</string>
+    <string name="endTimeLabel" formatted="false">"End time"</string>
+    <string name="adjustStartTime" formatted="false">"Adjust start time"</string>
+    <string name="modalAddEntry" formatted="false">"Add entry"</string>
+    <string name="modalEditEntry" formatted="false">"Edit entry"</string>
+    <string name="btnCancel" formatted="false">"Cancel"</string>
+    <string name="btnSave" formatted="false">"Save"</string>
+    <string name="btnClose" formatted="false">"Close"</string>
+    <string name="understood" formatted="false">"Got it"</string>
+    <string name="bonusModalTitle" formatted="false">"🎟️ Earn jokers"</string>
+    <string name="bonusModalSubtitle" formatted="false">"Here\'s how to get new jokers:"</string>
+    <string name="bonusBaseHead" formatted="false">"Base: +1 joker"</string>
+    <string name="bonusBaseText" formatted="false">"For every 7 consecutive fasted days – regardless of weekday. %{left} of 7 days to go."</string>
+    <string name="bonusStreakHead" formatted="false">"Persistence: +2 jokers"</string>
+    <string name="bonusStreakText" formatted="false">"Every 90 fasting days – a real milestone. Day %{done} of 90 – %{left} days to go."</string>
+    <string name="bonusAnniversaryHead" formatted="false">"App anniversary: +10 jokers"</string>
+    <string name="bonusAnniversaryText" formatted="false">"%{days} days until your next FastenTracker anniversary."</string>
+    <string name="bonusAnniversaryToday" formatted="false">"🎉 Today is your anniversary – the bonus is credited on your next fast!"</string>
+    <string name="bonusOvertimeHead" formatted="false">"Overtime week: +3 jokers"</string>
+    <string name="bonusOvertimeTextPlus" formatted="false">"This calendar week (Mon–Sun): your average is +%{delta} hrs above target. At avg +1 hr (with ≥6 fasts) you get +3 jokers!"</string>
+    <string name="bonusOvertimeTextMinus" formatted="false">"Your average is %{delta} hrs below target. For +3 jokers you need avg 1 hr over target (with ≥6 fasts)."</string>
+    <string name="bonusOvertimeReached" formatted="false">"✓ Already reached this week!"</string>
+    <string name="bonusCleanRunHead" formatted="false">"7 days without a joker: +1 joker"</string>
+    <string name="bonusCleanRunText" formatted="false">"%{done} of 7 clean fasting days in a row – %{left} to go. A joker or grace period restarts the run, vacation pauses it."</string>
+    <string name="bonusRecordHead" formatted="false">"New record: +1 joker"</string>
+    <string name="bonusRecordText" formatted="false">"Your record is %{pr}. Beat it by at least 1 minute for +1 joker!"</string>
+    <string name="bonusRecordNone" formatted="false">"Complete your first fast to set a record."</string>
+    <string name="bonusInfoHint" formatted="false">"Tap for all joker bonuses"</string>
+    <string name="jokerLogTitle" formatted="false">"Joker history"</string>
+    <string name="jokerLogEmpty" formatted="false">"No joker activity recorded yet."</string>
+    <string name="jokerLogReasonBase" formatted="false">"Base (7 fasting days)"</string>
+    <string name="jokerLogReasonPersistence" formatted="false">"Persistence (90 days)"</string>
+    <string name="jokerLogReasonOvertime" formatted="false">"Overtime week"</string>
+    <string name="jokerLogReasonPerfect" formatted="false">"Perfect week"</string>
+    <string name="jokerLogReasonCleanRun" formatted="false">"7 days without joker"</string>
+    <string name="jokerLogReasonRecord" formatted="false">"New record"</string>
+    <string name="jokerLogReasonAnniversary" formatted="false">"App anniversary"</string>
+    <string name="jokerLogReasonRefund" formatted="false">"Refund"</string>
+    <string name="jokerLogReasonImport" formatted="false">"Import (legacy)"</string>
+    <string name="jokerLogReasonUnknown" formatted="false">"Earned"</string>
+    <string name="jokerLogUsed" formatted="false">"Joker used"</string>
+    <string name="jokerLogExpires" formatted="false">"valid until %{date}"</string>
+    <string name="jokerLogNoExpiry" formatted="false">"no expiry"</string>
+    <string name="jokerLogSpent" formatted="false">"spent"</string>
+    <string name="wheelDay" formatted="false">"DAY"</string>
+    <string name="wheelMonth" formatted="false">"MON"</string>
+    <string name="wheelYear" formatted="false">"YEAR"</string>
+    <string name="wheelHour" formatted="false">"HR"</string>
+    <string name="wheelMinute" formatted="false">"MIN"</string>
+    <string name="btnSet" formatted="false">"Set"</string>
+    <string name="jokerChartTitle" formatted="false">"Balance over time"</string>
+    <string name="jokerChartEarned" formatted="false">"Earned"</string>
+    <string name="jokerChartImported" formatted="false">"Legacy"</string>
+    <string name="jokerChartToday" formatted="false">"Today"</string>
+    <string name="jokerChartForecastNote" formatted="false">"From today: forecast without new earnings"</string>
+    <string name="jokerChartNoHistory" formatted="false">"History is recorded from now on"</string>
+    <string name="jokerChartHint" formatted="false">"Long-press a bar for details"</string>
+    <string name="jokerChartWeekOf" formatted="false">"Week of %{date}"</string>
+    <string name="jokerChartTotal" formatted="false">"Total"</string>
+    <string name="jokerChartForecastTag" formatted="false">"Forecast"</string>
+    <string name="jokerChartNoDataTag" formatted="false">"not recorded"</string>
+    <string name="jokerLogReasonSpent" formatted="false">"Joker used"</string>
+    <string name="jokerLogReasonSpentImport" formatted="false">"Joker used (legacy pool)"</string>
+    <string name="jokerLogReasonExpired" formatted="false">"Expired ⌛"</string>
+    <string name="jokerLogReasonImportDecay" formatted="false">"Legacy pool decay (week) ⌛"</string>
+    <string name="alertJokerExpiredTitle" formatted="false">"Jokers expired ⌛"</string>
+    <string name="alertJokerExpiredMsg" formatted="false">"%{count} jokers have expired. Current balance: %{total}."</string>
+    <string name="jokerImportLegacy" formatted="false">"Imported legacy jokers: %{remaining} of originally %{orig}\nThis legacy pool expires completely on: %{date}"</string>
+    <string name="btnOk" formatted="false">"OK"</string>
+    <string name="app_name" formatted="false">"FastenTracker"</string>
+    <string name="backupSaved" formatted="false">"Backup saved ✓"</string>
+    <string name="diagExact" formatted="false">"Exact alarms"</string>
+    <string name="diagPermission" formatted="false">"Notifications allowed"</string>
+    <string name="hcPermissionDenied" formatted="false">"Without write access to “Nutrition”, FastenTracker can\'t send anything to Health Connect. You can grant the permission in Health Connect at any time."</string>
+    <string name="hcUnavailable" formatted="false">"Health Connect is not available on this device or needs an update."</string>
+    <string name="hcPrivacyTitle" formatted="false">"FastenTracker &amp; Health Connect"</string>
+    <string name="hcPrivacyBody" formatted="false">"FastenTracker only writes the start of each fast to Health Connect as a nutrition entry (“last meal”) – one entry per day, for the last 35 days only. It does not read any data from Health Connect and nothing leaves your device. Syncing is optional and can be turned off in the settings at any time."</string>
+    <string name="notifPermissionMissing" formatted="false">"Notifications are not allowed for FastenTracker. Please enable them in Android settings."</string>
+    <string name="statsPRDateOn" formatted="false">"reached on %{date}"</string>
+    <string name="statsVsMonth" formatted="false">"%{diff}% compared to %{month}"</string>
+    <string name="trendThisWeek" formatted="false">"This wk"</string>
+    <string name="trendWeeksAgo" formatted="false">"%{n}w ago"</string>
+    <string name="unitShortYMWD" formatted="false">"y,m,w,d"</string>
+    <string name="serieCurrentCaps" formatted="false">"CURRENT STREAK"</string>
+    <string name="serieProgressCaps" formatted="false">"PROGRESS"</string>
+    <string name="jokerChartTapHint" formatted="false">"Tap a bar for details"</string>
+    <string name="jokerValidityToggle" formatted="false">"Validity of the %{n} active jokers"</string>
+    <string name="legacyImportTitle" formatted="false">"Data imported ✓"</string>
+    <string name="legacyImportMsg" formatted="false">"Your data from FastenTracker 3 was imported automatically: %{entries} entries, streak %{streak} days."</string>
+    <string name="weekdayGoalsTitle" formatted="false">"Goal per weekday"</string>
+    <string name="weekdayGoalsHint" formatted="false">"A separate fasting goal for each day, e.g. shorter on training days. The day the fast starts counts. Jokers, grace period and statistics follow that day\'s goal."</string>
+    <string name="weekdayGoalsDefaultHint" formatted="false">"Default goal – applies while “Goal per weekday” is off."</string>
+    <string name="targetChooseDay" formatted="false">"GOAL FOR %{day}"</string>
+    <string name="circleGoalAvg" formatted="false">"Avg goal: %{hours} h"</string>
+    <string name="countdownChannel" formatted="false">"Last-hour countdown"</string>
+    <string name="countdownFastTitle" formatted="false">"Final stretch – your goal is near"</string>
+    <string name="countdownEatTitle" formatted="false">"Eating window ends soon"</string>
+    <string name="countdownBody" formatted="false">"at %{time}"</string>
+    <string name="settingsCountdown" formatted="false">"⏳ Countdown in the last hour"</string>
+    <string name="settingsCountdownHint" formatted="false">"Shows a silent notification with the remaining time during the last hour before your goal or the end of the eating window."</string>
+    <string name="autoBackupTitle" formatted="false">"Automatic backup"</string>
+    <string name="autoBackupFolder" formatted="false">"Folder: %{folder}"</string>
+    <string name="autoBackupNoFolder" formatted="false">"No folder chosen – you\'ll get a reminder instead."</string>
+    <string name="autoBackupLast" formatted="false">"Last automatic backup: %{date}"</string>
+    <string name="autoBackupPick" formatted="false">"Choose folder"</string>
+    <string name="autoBackupChange" formatted="false">"Change folder"</string>
+    <string name="autoBackupRemove" formatted="false">"Remove"</string>
+    <string name="autoBackupSchedule" formatted="false">"🔁 Weekly backup"</string>
+    <string name="autoBackupScheduleInfo" formatted="false">"Every %{day} at %{time} automatically to “%{folder}”. The last %{keep} backups are kept."</string>
+    <string name="autoBackupFirstOk" formatted="false">"First backup saved to “%{folder}”. From now on FastenTracker backs up weekly on its own."</string>
+    <string name="autoBackupFailed" formatted="false">"Couldn\'t write to this folder. Please choose another one."</string>
+    <string name="undoEntryDeleted" formatted="false">"Entry deleted"</string>
+    <string name="undoJokerDeleted" formatted="false">"Joker entry deleted – joker refunded"</string>
+    <string name="undoAction" formatted="false">"Undo"</string>
+    <string name="onboardIntro" formatted="false">"Your intermittent fasting companion: timer, streak, jokers for tough days and a weekly report that shows what works."</string>
+    <string name="onboardBonusHead" formatted="false">"Earn more jokers"</string>
+    <string name="onboardBonusBody" formatted="false">"Extra jokers for e.g. 7 days without a joker, an overtime week or a new record. You\'ll find all bonuses later under History › Week progress."</string>
+    <string name="onboardGoalTitle" formatted="false">"Your fasting goal"</string>
+    <string name="onboardGoalText" formatted="false">"How many hours do you want to fast each day? You can change this anytime."</string>
+    <string name="onboardDataTitle" formatted="false">"ALREADY HAVE DATA?"</string>
+    <string name="onboardMigrateToggle" formatted="false">"Take over a streak from another app"</string>
+    <string name="onboardBack" formatted="false">"Back"</string>
+    <string name="onboardSkipIntro" formatted="false">"Skip"</string>
+    <string name="onboardNext" formatted="false">"Next"</string>
+    <string name="infoPhasesHead" formatted="false">"About the fasting phases"</string>
+    <string name="infoPhasesBody" formatted="false">"The phases in the circle (e.g. ketosis, autophagy) are rough guides – when the body switches varies a lot between people. FastenTracker is not medical advice; if you have health conditions, please consult a doctor."</string>
+</resources>
