@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android-Gerätesicherung (bis Android 11): nur der App-Zustand. Ordnerfreigabe, Alarme und
+     Health-Connect-Abgleich sind gerätegebunden und werden bewusst nicht gesichert. -->
+<full-backup-content>
+    <include domain="file" path="state.json" />
+</full-backup-content>

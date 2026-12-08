@@ -1,0 +1,523 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert aus translations.js der RN-Version (+ Ergänzungen für v4). Platzhalter %{name} werden in ui/Text.kt ersetzt. -->
+<resources>
+    <string name="tabHome" formatted="false">"Home"</string>
+    <string name="tabStats" formatted="false">"Statistik"</string>
+    <string name="tabHistory" formatted="false">"Verlauf"</string>
+    <string name="homeSerie" formatted="false">"SERIE"</string>
+    <string name="homeVacation" formatted="false">"URLAUB"</string>
+    <string name="homeDays" formatted="false">"Tage"</string>
+    <string name="homeJoker" formatted="false">"JOKER"</string>
+    <string name="homePieces" formatted="false">"Stk"</string>
+    <string name="homeVacationActiveBanner" formatted="false">"🌴 Urlaubsmodus aktiv – tippe für Details"</string>
+    <string name="homeVacationPlanned" formatted="false">"🌴 Urlaub geplant: %{start} – %{end}"</string>
+    <string name="phaseReady" formatted="false">"BEREIT"</string>
+    <string name="phaseGo" formatted="false">"Los!"</string>
+    <string name="phaseDigestion" formatted="false">"VERDAUUNG"</string>
+    <string name="phaseBloodSugar" formatted="false">"BLUTZUCKER SINKT"</string>
+    <string name="phaseGlycogen" formatted="false">"GLYKOGEN-ABBAU"</string>
+    <string name="phaseFatBurn" formatted="false">"FETTVERBRENNUNG"</string>
+    <string name="phaseKetosis" formatted="false">"ZIEL ERREICHT: KETOSE"</string>
+    <string name="phaseDeepKetosis" formatted="false">"TIEFE KETOSE"</string>
+    <string name="phaseAutophagy" formatted="false">"AUTOPHAGIE"</string>
+    <string name="phaseEating" formatted="false">"ESSENSZEIT"</string>
+    <string name="circleGoal" formatted="false">"Ziel: %{hours} Std."</string>
+    <string name="circleGoalAt" formatted="false">"Ziel: %{hours} Std. · %{time} Uhr"</string>
+    <string name="windowRange" formatted="false">"%{start} – %{end} Uhr"</string>
+    <string name="vacationBannerDetail" formatted="false">"Urlaub noch %{days} %{dayWord}\nEndet am %{date}\n\nDein Streak wird während des Urlaubs geschützt."</string>
+    <string name="daySingular" formatted="false">"Tag"</string>
+    <string name="dayPlural" formatted="false">"Tage"</string>
+    <string name="btnKeep" formatted="false">"Behalten"</string>
+    <string name="btnDiscard" formatted="false">"Verwerfen"</string>
+    <string name="circleRemaining" formatted="false">"noch %{time}"</string>
+    <string name="circleVacationLabel" formatted="false">"URLAUBSMODUS"</string>
+    <string name="circleVacationSub" formatted="false">"Streak geschützt"</string>
+    <string name="circleJokerLabel" formatted="false">"JOKER VORGEMERKT"</string>
+    <string name="circleJokerSub" formatted="false">"für morgen gesichert"</string>
+    <string name="targetChoose" formatted="false">"ZIEL WÄHLEN"</string>
+    <string name="btnStartFasting" formatted="false">"Fasten starten"</string>
+    <string name="btnStopFasting" formatted="false">"Fasten beenden"</string>
+    <string name="btnStartEating" formatted="false">"Essenszeit manuell starten"</string>
+    <string name="btnUseJoker" formatted="false">"Joker einsetzen"</string>
+    <string name="startedAt" formatted="false">"Gestartet: %{time}"</string>
+    <string name="jokerPendingTitle" formatted="false">"Joker vorgemerkt 🎟️"</string>
+    <string name="jokerPendingDesc" formatted="false">"Deine Serie ist für morgen gesichert.\nDer Joker wird beim nächsten App-Start automatisch eingelöst."</string>
+    <string name="jokerPendingDiscard" formatted="false">"Joker verwerfen"</string>
+    <string name="historyTitle" formatted="false">"Verlauf"</string>
+    <string name="historyBtnNew" formatted="false">"Neu"</string>
+    <string name="historyWeekProgress" formatted="false">"Wochen-Fortschritt"</string>
+    <string name="historySuccessDays" formatted="false">"Erfolgreiche Tage diese Woche: %{days}"</string>
+    <string name="jokerProgressLabel" formatted="false">"Gefastete Tage bis zum nächsten Joker: %{count}/7"</string>
+    <string name="historyDaysToJoker" formatted="false">"Noch %{days} Tage bis zum nächsten Joker!"</string>
+    <string name="historyDaysToJokerSingle" formatted="false">"Noch 1 Tag bis zum nächsten Joker!"</string>
+    <string name="historyStartToEarn" formatted="false">"Starte deine Serie um Joker zu verdienen!"</string>
+    <string name="historyEntries" formatted="false">"Einträge (%{count})"</string>
+    <string name="historyEntryVacation" formatted="false">"Urlaub"</string>
+    <string name="historyEntryJoker" formatted="false">"Joker eingesetzt"</string>
+    <string name="statsTitle" formatted="false">"Statistiken"</string>
+    <string name="statsLongestStreak" formatted="false">"Längste Serie"</string>
+    <string name="statsTotalHours" formatted="false">"Gefastet mit FastenTracker"</string>
+    <string name="statsAvg30" formatted="false">"Ø letzte 30 Tage"</string>
+    <string name="statsHitRate" formatted="false">"Trefferquote"</string>
+    <string name="statsPR" formatted="false">"🏅 Persönlicher Rekord"</string>
+    <string name="statsAdvTitle" formatted="false">"Erweiterte Statistiken"</string>
+    <string name="statsMedian" formatted="false">"Median Dauer"</string>
+    <string name="statsConsistency" formatted="false">"Konsistenz-Score ⓘ"</string>
+    <string name="statsAvgStart" formatted="false">"Ø Fastenbeginn"</string>
+    <string name="statsAvgEnd" formatted="false">"Ø Essensstart"</string>
+    <string name="statsJokerUsed" formatted="false">"🎟️ Joker genutzt"</string>
+    <string name="statsMonthOverview" formatted="false">"📅 DIESER MONAT"</string>
+    <string name="statsMonthSuccess" formatted="false">"Erfolge"</string>
+    <string name="statsMonthFails" formatted="false">"Abbrüche"</string>
+    <string name="statsMonthNotTracked" formatted="false">"Nicht getrackt"</string>
+    <string name="stats4WeekTrend" formatted="false">"📈 4-WOCHEN-TREND"</string>
+    <string name="statsActivity" formatted="false">"🟩 AKTIVITÄT (Letzte 28 Tage)"</string>
+    <string name="statsQuality" formatted="false">"⚡ FASTENQUALITÄT (letzte 14 Tage) ⓘ"</string>
+    <string name="statsWeekday" formatted="false">"📊 WOCHENTAG-ANALYSE"</string>
+    <string name="statsMonthlyTrend" formatted="false">"📆 MONATLICHER TREND (6 Monate)"</string>
+    <string name="statsFastingStats" formatted="false">"Fastenstatistik"</string>
+    <string name="reportTitle" formatted="false">"Wochenbericht"</string>
+    <string name="reportWeekLabel" formatted="false">"KW %{week} · %{from} – %{to}"</string>
+    <string name="reportRunning" formatted="false">"laufende Woche"</string>
+    <string name="reportVsPrev" formatted="false">"im Vergleich zur Vorwoche"</string>
+    <string name="reportNoData" formatted="false">"Keine Fastendaten in dieser Woche."</string>
+    <string name="reportInsightsTitle" formatted="false">"Erkenntnisse"</string>
+    <string name="reportAvgDuration" formatted="false">"Ø Fastendauer"</string>
+    <string name="reportGoalDays" formatted="false">"Ziel erreicht"</string>
+    <string name="reportGoalDaysValue" formatted="false">"%{done}/%{total} Tage"</string>
+    <string name="reportAvgStart" formatted="false">"Ø Fastenbeginn"</string>
+    <string name="reportAvgEnd" formatted="false">"Ø Fastenende"</string>
+    <string name="reportEatWindow" formatted="false">"Ø Essensfenster"</string>
+    <string name="reportSpread" formatted="false">"Startzeit-Streuung"</string>
+    <string name="reportSpreadValue" formatted="false">"±%{min} Min."</string>
+    <string name="reportGrace" formatted="false">"Gnadenfrist"</string>
+    <string name="reportJokersUsed" formatted="false">"Joker eingesetzt"</string>
+    <string name="reportJokersEarned" formatted="false">"Joker verdient"</string>
+    <string name="reportJokersLost" formatted="false">"Joker verfallen"</string>
+    <string name="reportJokerBalance" formatted="false">"Joker-Bestand"</string>
+    <string name="reportMinUnit" formatted="false">"Min."</string>
+    <string name="reportLater" formatted="false">"später"</string>
+    <string name="reportEarlier" formatted="false">"früher"</string>
+    <string name="reportBestDay" formatted="false">"Längstes Fasten: %{day} · %{dur}"</string>
+    <string name="reportWorstDay" formatted="false">"Kürzestes Fasten: %{day} · %{dur}"</string>
+    <string name="reportOvertimeReached" formatted="false">"⏱️ Überstunden-Woche geschafft (+3 Joker)"</string>
+    <string name="reportOvertimeMissed" formatted="false">"⏱️ Überstunden-Bonus: Ø %{avg} Std. bei %{count} Fasten (nötig: Ø %{need} Std. bei mind. 6 Fasten)"</string>
+    <string name="reportInsPerfect" formatted="false">"Jeden bewertbaren Tag das Ziel erreicht – starke Woche."</string>
+    <string name="reportInsBest8" formatted="false">"Längste Ø Fastendauer der letzten 8 Wochen."</string>
+    <string name="reportInsJokerHeavy" formatted="false">"%{n} Joker eingesetzt, aber nur %{earned} verdient – dein Vorrat schrumpft."</string>
+    <string name="reportInsStartLaterWorse" formatted="false">"Du hast im Schnitt %{min} Min. später angefangen und weniger Ziele erreicht. Ein früherer Start lohnt sich."</string>
+    <string name="reportInsStartShift" formatted="false">"Fastenbeginn im Schnitt %{min} Min. %{dir} als in der Vorwoche."</string>
+    <string name="reportInsGoalUp" formatted="false">"%{n} Ziel-Tag(e) mehr als in der Vorwoche."</string>
+    <string name="reportInsGoalDown" formatted="false">"%{n} Ziel-Tag(e) weniger als in der Vorwoche."</string>
+    <string name="reportInsDurUp" formatted="false">"Deine Fasten waren im Schnitt %{min} Min. länger als in der Vorwoche."</string>
+    <string name="reportInsDurDown" formatted="false">"Deine Fasten waren im Schnitt %{min} Min. kürzer als in der Vorwoche."</string>
+    <string name="reportInsEatLong" formatted="false">"Dein Essensfenster lag im Schnitt bei %{h} Std. – länger als dein Zyklus vorsieht (%{target} Std.)."</string>
+    <string name="reportInsIrregular" formatted="false">"Deine Startzeiten schwanken um ±%{min} Min. – feste Zeiten machen das Fasten leichter."</string>
+    <string name="reportInsRegular" formatted="false">"Sehr regelmäßige Startzeiten (±%{min} Min.)."</string>
+    <string name="reportInsJokerNone" formatted="false">"Kein Joker und keine Gnadenfrist nötig."</string>
+    <string name="reportInsNothing" formatted="false">"Eine solide, unauffällige Woche."</string>
+    <string name="reportNotifTitle" formatted="false">"📋 Dein Wochenbericht ist da"</string>
+    <string name="reportNotifBody" formatted="false">"KW %{week}: Tippe für den Vergleich zur Vorwoche."</string>
+    <string name="pickerNow" formatted="false">"Jetzt"</string>
+    <string name="pickerNowTime" formatted="false">"Aktuelle Uhrzeit"</string>
+    <string name="notifChannelName" formatted="false">"FastenTracker Erinnerungen"</string>
+    <string name="notifTestBody" formatted="false">"Kanal ist aktiv."</string>
+    <string name="backupDialogTitle" formatted="false">"Backup speichern"</string>
+    <string name="backupExportFailed" formatted="false">"Export fehlgeschlagen: %{msg}"</string>
+    <string name="backupRestoreHint" formatted="false">"Zum Wiederherstellen wähle eine gesicherte Backup-Datei aus."</string>
+    <string name="restoreInvalidFile" formatted="false">"Diese Datei ist kein FastenTracker-Backup."</string>
+    <string name="restoreConfirmTitle" formatted="false">"Achtung ⚠️"</string>
+    <string name="restoreConfirmMsg" formatted="false">"Alle aktuellen Daten werden durch das Backup überschrieben. Fortfahren?"</string>
+    <string name="restoreBtn" formatted="false">"Wiederherstellen"</string>
+    <string name="restoreSuccessTitle" formatted="false">"Erfolg ✓"</string>
+    <string name="restoreSuccessMsg" formatted="false">"Daten erfolgreich wiederhergestellt!"</string>
+    <string name="restoreFailed" formatted="false">"Wiederherstellung fehlgeschlagen: %{msg}"</string>
+    <string name="weekdaysShort" formatted="false">"So,Mo,Di,Mi,Do,Fr,Sa"</string>
+    <string name="weekdaysLong" formatted="false">"Sonntag,Montag,Dienstag,Mittwoch,Donnerstag,Freitag,Samstag"</string>
+    <string name="autoExportReminder" formatted="false">"Erinnerung jeden %{day} um %{time} Uhr. Antippen öffnet das Speichern des Backups."</string>
+    <string name="diagYes" formatted="false">"JA"</string>
+    <string name="diagNo" formatted="false">"NEIN"</string>
+    <string name="diagHeader" formatted="false">"Berechtigung: %{perm}\nKanal: %{channel}\nFestes Fenster: %{fixed}\nFasten aktiv: %{fasting}\nEssen aktiv: %{eating}\nGeplant: %{total} (%{exp} Export, %{other} Timer)"</string>
+    <string name="diagImmediate" formatted="false">"sofort"</string>
+    <string name="diagWeekly" formatted="false">"%{day} %{time} (wöchentlich)"</string>
+    <string name="diagUnknown" formatted="false">"unbekannt"</string>
+    <string name="diagAutoExport" formatted="false">"💾 Backup-Erinnerung:"</string>
+    <string name="diagNextTimers" formatted="false">"⏰ Nächste Timer:"</string>
+    <string name="diagNone" formatted="false">"Keine Erinnerungen aktiv."</string>
+    <string name="toastBackAgain" formatted="false">"Nochmal wischen zum Beenden"</string>
+    <string name="timeSuffix" formatted="false">" Uhr"</string>
+    <string name="btnKeepEating" formatted="false">"Weiter essen"</string>
+    <string name="btnEndAndFast" formatted="false">"Beenden &amp; fasten"</string>
+    <string name="notifVacationEndTitle" formatted="false">"Urlaub zu Ende"</string>
+    <string name="notifVacationEndBody" formatted="false">"Zeit, wieder durchzustarten!"</string>
+    <string name="streakCorrectionCalc" formatted="false">"Berechnet ab %{date}:"</string>
+    <string name="streakCorrectionHint" formatted="false">"Wert anpassen oder direkt übernehmen. Der letzte Erfolgstag wird auf gestern gesetzt."</string>
+    <string name="hcTitle" formatted="false">"Health Connect"</string>
+    <string name="hcInfo" formatted="false">"Schreibt den Beginn jedes Fastens als „letzte Mahlzeit“ nach Health Connect, damit andere Apps ihn auswerten können. Beim Ausschalten bleiben bereits übertragene Einträge erhalten."</string>
+    <string name="hcToggle" formatted="false">"Fastenbeginn übertragen"</string>
+    <string name="statsOutlierUp" formatted="false">"↑ Ausreißer oben"</string>
+    <string name="statsOutlierDown" formatted="false">"↓ Ausreißer unten"</string>
+    <string name="consistencyInfoTitle" formatted="false">"Konsistenz-Score"</string>
+    <string name="consistencyInfoBody" formatted="false">"Misst, wie regelmäßig du zur gleichen Zeit mit dem Fasten beginnst.\n\nBerechnung: Standardabweichung deiner Startzeiten → je geringer die Abweichung, desto höher der Score.\n\n≥ 80: sehr regelmäßig\n50–79: mäßig regelmäßig\n&lt; 50: unregelmäßig\n\nEin hoher Score bedeutet, dass sich dein Körper durch den gleichmäßigen Rhythmus besser auf das Fasten einstellen kann."</string>
+    <string name="consistencyMin3" formatted="false">"ab 3 Einträgen"</string>
+    <string name="consistencyHigh" formatted="false">"sehr regelmäßig"</string>
+    <string name="consistencyMid" formatted="false">"mäßig regelmäßig"</string>
+    <string name="consistencyLow" formatted="false">"unregelmäßig"</string>
+    <string name="qualityInfoTitle" formatted="false">"⚡ Fastenqualität-Score"</string>
+    <string name="qualityInfoBody" formatted="false">"Zusammensetzung (Basis: letzte 14 Tage):\n\n✅ Erfolgsrate: 60 Punkte\nAnteil erfolgreich abgeschlossener Fastentage.\n\n🛡️ Gnadenfrist-Rate: 15 Punkte\nSeltene Nutzung der Gnadenfrist = höherer Score.\n\n🎟️ Joker-Rate: 15 Punkte\nSeltene Joker-Nutzung = höherer Score.\n\n✂️ Abbruch-Rate: 10 Punkte\nWenige vorzeitige Abbrüche = höherer Score.\n\nBewertung:\n≥ 80: Ausgezeichnet\n65–79: Gut\n55–64: Solide\n&lt; 55: Verbesserungswürdig"</string>
+    <string name="monthSingular" formatted="false">"Monat"</string>
+    <string name="monthPlural" formatted="false">"Monate"</string>
+    <string name="weekSingular" formatted="false">"Woche"</string>
+    <string name="weekPlural" formatted="false">"Wochen"</string>
+    <string name="streakAllTimeHigh" formatted="false">"🎉 Du bist auf deinem Allzeithoch!"</string>
+    <string name="streakToRecord" formatted="false">"Noch %{days} Tage bis zum Rekord"</string>
+    <string name="statsPerMonth" formatted="false">"Ø %{n}/Monat"</string>
+    <string name="statsMonthSuccessOf" formatted="false">"%{done} von %{total} Tagen erfolgreich"</string>
+    <string name="qualityExcellent" formatted="false">"Ausgezeichnet"</string>
+    <string name="qualityGood" formatted="false">"Gut"</string>
+    <string name="qualitySolid" formatted="false">"Solide"</string>
+    <string name="qualityImprove" formatted="false">"Verbesserungswürdig"</string>
+    <string name="periodWeek" formatted="false">"Woche"</string>
+    <string name="periodMonth" formatted="false">"Monat"</string>
+    <string name="periodYear" formatted="false">"Jahr"</string>
+    <string name="periodAll" formatted="false">"Gesamt"</string>
+    <string name="settingsAutoBackupTitle" formatted="false">"Automatisches Backup"</string>
+    <string name="autoBackupInfo" formatted="false">"Erinnert dich wöchentlich an ein Backup. Ein Tipp auf die Benachrichtigung erstellt die Backup-Datei, die du z. B. in Google Drive speichern kannst."</string>
+    <string name="backupNotifTitle" formatted="false">"💾 Zeit für ein Backup"</string>
+    <string name="backupNotifBody" formatted="false">"Tippen, um deine FastenTracker-Daten zu sichern."</string>
+    <string name="settingsTitle" formatted="false">"Einstellungen"</string>
+    <string name="settingsGoal" formatted="false">"Fastenziel"</string>
+    <string name="settingsHoursPerSession" formatted="false">"Stunden pro Einheit"</string>
+    <string name="settingsCycle" formatted="false">"Fastenzyklus: %{fast}:%{eat} (Fasten:Essen)"</string>
+    <string name="settingsSchedule" formatted="false">"Fastenzeitplan (fest)"</string>
+    <string name="settingsUseFixed" formatted="false">"Festes Fenster nutzen"</string>
+    <string name="settingsStart" formatted="false">"Fasten-Start (Abends)"</string>
+    <string name="settingsEnd" formatted="false">"Fasten-Ende (Morgens)"</string>
+    <string name="settingsReminders" formatted="false">"Erinnerungen"</string>
+    <string name="settingsPre60" formatted="false">"🔔 60 Min vorher"</string>
+    <string name="settingsPre30" formatted="false">"🔔 30 Min vorher"</string>
+    <string name="settingsExact" formatted="false">"⏰ Pünktlich"</string>
+    <string name="settingsTestNotif" formatted="false">"Test-Benachrichtigung senden"</string>
+    <string name="settingsDiag" formatted="false">"Diagnose: Status prüfen"</string>
+    <string name="settingsVacation" formatted="false">"Urlaub"</string>
+    <string name="settingsVacationBtnPlan" formatted="false">"Planen / Starten"</string>
+    <string name="settingsVacationBtnCancel" formatted="false">"Abbrechen"</string>
+    <string name="settingsVacationActive" formatted="false">"Aktiv bis: %{date}"</string>
+    <string name="settingsVacationPlanned" formatted="false">"Geplant ab: %{start} · bis: %{end}"</string>
+    <string name="settingsVacationLimit" formatted="false">"Urlaubstage %{year}: %{used} von 42 verbraucht"</string>
+    <string name="settingsMigration" formatted="false">"Daten Migration"</string>
+    <string name="settingsMigrationInfo" formatted="false">"Für den Fall, dass du vorher eine andere App verwendet hast."</string>
+    <string name="settingsStreak" formatted="false">"Streak"</string>
+    <string name="settingsJokerTotal" formatted="false">"Joker gesamt"</string>
+    <string name="settingsLock" formatted="false">"Sperren"</string>
+    <string name="settingsBackupTitle" formatted="false">"Datensicherung"</string>
+    <string name="settingsBackupBtn" formatted="false">"💾 Backup / Wiederherstellen"</string>
+    <string name="settingsAutoExport" formatted="false">"🔁 Backup-Erinnerung"</string>
+    <string name="alertVacationEndedTitle" formatted="false">"Urlaub beendet"</string>
+    <string name="alertVacationEndedMsg" formatted="false">"Willkommen zurück! Deine Serie ist geschützt."</string>
+    <string name="alertEatingOverTitle" formatted="false">"Essenszeit vorbei!"</string>
+    <string name="alertEatingOverMsg" formatted="false">"Deine Essenszeit ist um. Fasten kannst du manuell starten wenn du bereit bist. 💪"</string>
+    <string name="alertSentTitle" formatted="false">"Gesendet"</string>
+    <string name="alertSentMsg" formatted="false">"Es sollte gleich klingeln."</string>
+    <string name="alertErrorTitle" formatted="false">"Fehler"</string>
+    <string name="alertDiagTitle" formatted="false">"Diagnose"</string>
+    <string name="alertJokerUsedTitle" formatted="false">"Joker eingesetzt! 🎟️"</string>
+    <string name="alertJokerUsedStreak" formatted="false">"Serie gerettet. Streak: %{streak} Tage."</string>
+    <string name="alertJokerUsedToday" formatted="false">"Dein heutiger Tag wurde gerettet.\nStreak: %{streak} Tage."</string>
+    <string name="alertGraceTitle" formatted="false">"Gnadenfrist! 🛡️"</string>
+    <string name="alertGraceMsg" formatted="false">"%{h}h %{m}min – knapp daneben ist auch dabei. 1× pro Woche zählt es!"</string>
+    <string name="alertNearMissTitle" formatted="false">"Knapp daneben"</string>
+    <string name="alertNearMissMsg" formatted="false">"%{h}h %{m}min – leider nicht ganz geschafft. Gnadenfrist und Joker-Limit für diese Woche erschöpft."</string>
+    <string name="alertStreakEndedTitle" formatted="false">"Serie beendet"</string>
+    <string name="alertStreakEndedMsg" formatted="false">"Ziel nicht erreicht (%{h}h von %{target}h). Deine Serie startet nun von vorn."</string>
+    <string name="alertPityTitle" formatted="false">"Schade"</string>
+    <string name="alertPityMsg" formatted="false">"Ziel nicht erreicht (%{h}h von %{target}h)."</string>
+    <string name="alertEndFastTitle" formatted="false">"Fasten beenden"</string>
+    <string name="alertEndFastMsg" formatted="false">"Möchtest du das Fasten wirklich beenden?"</string>
+    <string name="alertEndEatingTitle" formatted="false">"Essenszeit beenden"</string>
+    <string name="alertEndEatingMsg" formatted="false">"Möchtest du die Essenszeit wirklich beenden und das Fasten beginnen?"</string>
+    <string name="alertNoJokersTitle" formatted="false">"Keine Joker"</string>
+    <string name="alertNoJokersMsg" formatted="false">"Du hast leider keine Joker mehr auf Lager."</string>
+    <string name="alertLimitReachedTitle" formatted="false">"Limit erreicht"</string>
+    <string name="alertLimitReachedMsg" formatted="false">"Du hast diese Woche bereits 3 Joker eingesetzt."</string>
+    <string name="alertQueuedTitle" formatted="false">"Vorgemerkt! 🎟️"</string>
+    <string name="alertQueuedMsg" formatted="false">"Der Joker wurde automatisch für morgen gesichert und wird beim nächsten Öffnen der App eingelöst."</string>
+    <string name="alertUseJokerTitle" formatted="false">"Joker einsetzen?"</string>
+    <string name="alertUseJokerFasting" formatted="false">"Du fastest gerade, hast dein Ziel aber noch nicht erreicht. Fasten beenden und Joker einsetzen, um den Tag zu retten?"</string>
+    <string name="alertUseJokerIdle" formatted="false">"Du hast heute noch nicht erfolgreich gefastet. Möchtest du einen Joker einsetzen, um den heutigen Tag zu retten?"</string>
+    <string name="alertJokerUse" formatted="false">"🎟️ Joker einsetzen"</string>
+    <string name="alertCanceledTitle" formatted="false">"Storniert"</string>
+    <string name="alertCanceledMsg" formatted="false">"Dein geplanter Urlaub wurde abgesagt und nicht berechnet."</string>
+    <string name="alertAbortTitle" formatted="false">"Abbruch"</string>
+    <string name="alertAbortMsg" formatted="false">"Urlaub am selben Tag beendet. Er wird nicht gezählt."</string>
+    <string name="alertWelcomeBackTitle" formatted="false">"Willkommen zurück"</string>
+    <string name="alertWelcomeBackMsg" formatted="false">"Du warst %{days} Tage im Urlaub."</string>
+    <string name="alertLimitTitle" formatted="false">"Limit"</string>
+    <string name="alertVacationEndAfterStart" formatted="false">"Ende muss nach Start sein."</string>
+    <string name="alertVacationMaxSingle" formatted="false">"Ein einzelner Urlaub darf maximal 3 Wochen (21 Tage) dauern."</string>
+    <string name="alertVacationMinSingle" formatted="false">"Ein Urlaub muss mindestens 3 Tage dauern. Für kürzere Pausen nutze einen Joker."</string>
+    <string name="alertVacationYearLimit" formatted="false">"Max. 5 Urlaube pro Jahr."</string>
+    <string name="alertVacationDaysLeft" formatted="false">"Nur noch %{days} Urlaubstage dieses Jahr übrig (max. 42)."</string>
+    <string name="alertVacationFasting" formatted="false">"Du bist aktuell im Urlaubsmodus. Möchtest du deinen Urlaub vorzeitig beenden und jetzt ein Fasten starten?"</string>
+    <string name="alertLockTitle" formatted="false">"Sperren"</string>
+    <string name="alertLockMsg" formatted="false">"Sicher? Nur 1x möglich."</string>
+    <string name="alertTimeCheckMsg" formatted="false">"Zeit prüfen"</string>
+    <string name="alertDeleteTitle" formatted="false">"Löschen"</string>
+    <string name="alertDiscardJokerTitle" formatted="false">"Joker verwerfen?"</string>
+    <string name="alertDiscardJokerMsg" formatted="false">"Den vorgemerkten Joker wirklich verwerfen?"</string>
+    <string name="alertInvalidNumberMsg" formatted="false">"Bitte gültige Zahl eingeben."</string>
+    <string name="alertCorrectedTitle" formatted="false">"Korrigiert ✓"</string>
+    <string name="alertCorrectedMsg" formatted="false">"Streak: %{days} Tage"</string>
+    <string name="bonusRecord" formatted="false">"🏅 Neuer Rekord (%{duration}): +1"</string>
+    <string name="bonusOvertime" formatted="false">"⏱️ Überstunden-Woche: +3"</string>
+    <string name="bonusCleanRun" formatted="false">"✨ 7 Tage am Stück ohne Joker: +%{count}"</string>
+    <string name="bonusTitle" formatted="false">"Bonus-Joker! 🎉"</string>
+    <string name="jokerEarnedTitle" formatted="false">"Joker verdient! 🎟️"</string>
+    <string name="jokerEarnedBase" formatted="false">"%{weeks} Fastenwochen in Folge! +1 Joker."</string>
+    <string name="jokerEarned4Week" formatted="false">"\n🔥 4 Wochen am Stück: +2 Bonus-Joker!"</string>
+    <string name="jokerPersistence90" formatted="false">"🔥 %{days} Fastentage am Stück! +2 Durchhalte-Joker!"</string>
+    <string name="annualBonusTitle" formatted="false">"Jahres-Bonus! 🎉"</string>
+    <string name="annualBonusMsg" formatted="false">"%{years} %{yearWord} FastenTracker! +10 Bonus-Joker!"</string>
+    <string name="yearSingular" formatted="false">"Jahr"</string>
+    <string name="yearPlural" formatted="false">"Jahre"</string>
+    <string name="btnYes" formatted="false">"Ja"</string>
+    <string name="btnNo" formatted="false">"Nein"</string>
+    <string name="btnDelete" formatted="false">"Löschen"</string>
+    <string name="alertNearMissJokerTitle" formatted="false">"Knapp daneben 🛡️"</string>
+    <string name="alertNearMissJokerMsg" formatted="false">"%{h}h %{m}min – fast geschafft! Die Gnadenfrist hast du diese Woche schon genutzt.\n\nMöchtest du einen Joker einsetzen um den Streak zu retten?"</string>
+    <string name="btnNoProblem" formatted="false">"Nein, kein Problem"</string>
+    <string name="alertJokerRedeem" formatted="false">"Joker einsetzen 🎟️"</string>
+    <string name="alertGoalNotReachedTitle" formatted="false">"Ziel nicht erreicht"</string>
+    <string name="alertGoalNotReachedMsg" formatted="false">"%{h}h %{m}min von %{target}h.\n\nMöchtest du einen Joker einsetzen um den Streak zu retten?"</string>
+    <string name="btnContinueFasting" formatted="false">"Weiter fasten"</string>
+    <string name="btnEnd" formatted="false">"Beenden"</string>
+    <string name="alertTooEarlyTitle" formatted="false">"⚠️ Vorsicht: Zu früh beendet"</string>
+    <string name="alertTooEarlyJokerMsg" formatted="false">"Du beendest dein Fasten zu früh!\n\nWillst du einen Joker einsetzen? Andernfalls wird deine Serie auf 0 zurückgesetzt."</string>
+    <string name="btnResetStreak" formatted="false">"Serie zurücksetzen"</string>
+    <string name="alertJokerRedeemPrefix" formatted="false">"🎟️ Joker einsetzen"</string>
+    <string name="alertTooEarlyNoJokerMsg" formatted="false">"Du erreichst dein Ziel nicht und hast keine Joker mehr verfügbar (oder Limit erreicht).\n\nDeine Serie wird auf 0 zurückgesetzt. Wirklich abbrechen?"</string>
+    <string name="btnCancelReset" formatted="false">"Abbrechen &amp; Zurücksetzen"</string>
+    <string name="alertVacationAbortTitle" formatted="false">"Urlaub abbrechen?"</string>
+    <string name="btnKeepVacation" formatted="false">"Weiter urlauben"</string>
+    <string name="btnEndVacationFast" formatted="false">"Urlaub beenden &amp; Fasten"</string>
+    <string name="jokerInfoTitle1" formatted="false">"🎟️ So funktionieren die App"</string>
+    <string name="jokerInfoTitle2" formatted="false">"und das Joker-System"</string>
+    <string name="jokerInfoEarnHead" formatted="false">"Wie verdiene ich Joker?"</string>
+    <string name="jokerInfoEarnBody" formatted="false">"Für je 7 gefastete Tage in Folge erhältst du +1 Joker – konstant und verlässlich. Urlaubstage zählen dabei nicht als Fastentage."</string>
+    <string name="jokerInfoBonusHead" formatted="false">"Bonus-Joker für besondere Leistungen"</string>
+    <string name="jokerInfoBonusBody" formatted="false">"  🔥 90 Fastentage am Stück: +2\n  ⏱️ Überstunden-Woche – eine Kalenderwoche mit mindestens 6 Fasten und im Schnitt ≥1 Std. länger als dein Ziel: +3\n  ✨ 7 Tage am Stück ohne Joker – 7 erfolgreiche Fastentage hintereinander, ohne Joker und ohne Gnadenfrist (unabhängig von der Kalenderwoche, Urlaub pausiert): +1\n  🏅 Neuer persönlicher Rekord (längste Einheit): +1\n  🎉 App-Jahrestag: +10"</string>
+    <string name="jokerInfoVacationHead" formatted="false">"Urlaubsmodus"</string>
+    <string name="jokerInfoVacationBody" formatted="false">"Du kannst bis zu 5× pro Jahr und insgesamt maximal 6 Wochen (42 Tage) Urlaub planen. Ein Urlaub dauert mindestens 3 Tage und höchstens 3 Wochen am Stück (siehe Einstellungen). Im Urlaub bleibt dein Streak erhalten und wächst weiter, während du nicht fasten und die App nicht öffnen musst. Urlaubswochen zählen jedoch nicht als Fastenwochen."</string>
+    <string name="jokerInfoExpiryHead" formatted="false">"Verfall verdienter Joker"</string>
+    <string name="jokerInfoExpiryBody" formatted="false">"Verdiente Joker haben ein Verfallsdatum – je länger deine Serie ist, desto länger bleiben sie gültig:\n  · Streak unter 60 Tage: kein Verfall\n  · 60–119 Tage: 30 Tage\n  · 120–183 Tage: 90 Tage\n  · 184–364 Tage: 180 Tage\n  · Ab 365 Tagen: 274 Tage (¾ Jahr)"</string>
+    <string name="jokerInfoImportHead" formatted="false">"Verfall importierter Joker"</string>
+    <string name="jokerInfoImportBody" formatted="false">"Joker, die du aus einer anderen App mitgebracht hast, bauen sich über 365 Tage sanft ab und sind danach verbraucht. In den ersten Monaten merkst du kaum etwas davon."</string>
+    <string name="jokerInfoLimitHead" formatted="false">"Wochenlimit"</string>
+    <string name="jokerInfoLimitBody" formatted="false">"Du kannst maximal 3 Joker pro Woche einsetzen. Zusätzlich steht dir einmal pro Woche eine Gnadenfrist zur Verfügung, wenn du dein Fastenziel um höchstens 1 Stunde verfehlst. Bis zu 10 Minuten unter dem Ziel zählen ohnehin als erreicht."</string>
+    <string name="jokerInfoSupplyHead" formatted="false">"Vorrat wächst und schrumpft"</string>
+    <string name="jokerInfoSupplyBody" formatted="false">"Wer wenig Joker einsetzt, baut einen größeren Vorrat auf. Wer mehr einsetzt als er verdient, baut ihn ab. Es gibt keinen künstlichen Mindeststand – nur regelmäßiges Fasten hält den Vorrat gesund."</string>
+    <string name="jokerInfoImportStatus" formatted="false">"Dein Import: %{remaining} von %{orig} Jokern verbleibend\nLäuft ab: %{date}"</string>
+    <string name="onboardWelcome" formatted="false">"Willkommen! 👋"</string>
+    <string name="onboardStreakHead" formatted="false">"Serie (Streak)"</string>
+    <string name="onboardStreakBody" formatted="false">"Jeden Tag dein Fastenziel erreichen verlängert deine Serie. Brichst du einen Tag, startet sie von vorne."</string>
+    <string name="onboardJokerBody" formatted="false">"Jeden 7. Tag gibt es Joker als Belohnung. Einen Joker einsetzen rettet deine Serie an einem Tag ohne Fasten – max. 3x pro Woche."</string>
+    <string name="onboardGraceBody" formatted="false">"Bis zu 10 Min. unter dem Ziel zählen als voll erreicht. Bis zu 1 Stunde darunter rettet die Gnadenfrist deinen Tag – max. einmal pro Woche."</string>
+    <string name="onboardStart" formatted="false">"Los geht\'s! 🚀"</string>
+    <string name="onboardJokerHead" formatted="false">"Joker 🎟️"</string>
+    <string name="onboardGraceHead" formatted="false">"Gnadenfrist 🛡️"</string>
+    <string name="migrationQuestion" formatted="false">"Möchtest du Daten (Streak/Joker) aus einer anderen App importieren?"</string>
+    <string name="migrationCurrentStreak" formatted="false">"Aktueller Streak"</string>
+    <string name="migrationJokerCount" formatted="false">"Joker Anzahl"</string>
+    <string name="migrationApply" formatted="false">"Daten übernehmen &amp; Starten"</string>
+    <string name="vacationModalTitle" formatted="false">"Urlaub planen"</string>
+    <string name="vacationModalSub" formatted="false">"Max. 5× pro Jahr · 3 Tage bis 3 Wochen je Urlaub · max. 6 Wochen gesamt"</string>
+    <string name="vacationModalStart" formatted="false">"Urlaub starten"</string>
+    <string name="backupExportInfo" formatted="false">"Exportiere deine Daten als JSON-Text und sichere ihn extern. Bei Bedarf kannst du ihn hier wieder einspielen."</string>
+    <string name="btnExportShare" formatted="false">"Exportieren 📤"</string>
+    <string name="streakCorrectionBtn" formatted="false">"Streak korrigieren (Notfall)"</string>
+    <string name="historyOriginInfo" formatted="false">"Beginn des Intervallfastens: %{origin} · Nutzung von FastenTracker seit: %{appStart}"</string>
+    <string name="statsLongestStreakCaps" formatted="false">"LÄNGSTE SERIE"</string>
+    <string name="statsCalcDetailHint" formatted="false">"Tippen für Details zur Berechnung"</string>
+    <string name="statsEntriesShort" formatted="false">"Einträge"</string>
+    <string name="statsNoDataRange" formatted="false">"Keine Daten für diesen Zeitraum"</string>
+    <string name="statsGoalReached" formatted="false">"Ziel erreicht"</string>
+    <string name="statsWeekdayShort" formatted="false">"Wochentag"</string>
+    <string name="jokerQueueTitle" formatted="false">"Joker vormerken?"</string>
+    <string name="onboardSubtitle" formatted="false">"Kurz erklärt – die drei Kernkonzepte:"</string>
+    <string name="backupShareInfo" formatted="false">"Exportiere deine Daten als JSON-Datei und teile sie z.B. mit Google Drive, WhatsApp oder per E-Mail."</string>
+    <string name="streakCorrectionTitle" formatted="false">"⚠️ Streak korrigieren"</string>
+    <string name="backupModalTitle" formatted="false">"💾 Datensicherung"</string>
+    <string name="notifTestTitle" formatted="false">"Test erfolgreich! 🎉"</string>
+    <string name="notifEatEndSoonTitle" formatted="false">"Essenszeit endet bald 🍽️"</string>
+    <string name="notifEatEnd60" formatted="false">"Noch 1h – danach beginnt das Fasten!"</string>
+    <string name="notifEatEnd30" formatted="false">"Noch 30 Min – danach beginnt das Fasten!"</string>
+    <string name="notifFastEndSoonTitle" formatted="false">"Fasten endet bald 🏁"</string>
+    <string name="notifFastEnd60" formatted="false">"Noch 1h durchhalten!"</string>
+    <string name="notifFastEnd30" formatted="false">"Noch 30 Min durchhalten!"</string>
+    <string name="notifFastStartTitle" formatted="false">"Fastenzeit beginnt! 🔒"</string>
+    <string name="notifFastStartBody" formatted="false">"Essen wegstellen, Timer läuft."</string>
+    <string name="notifEatStartTitle" formatted="false">"Guten Appetit! 🎉"</string>
+    <string name="notifEatStartBody" formatted="false">"Du darfst wieder essen."</string>
+    <string name="notifSprintTitle" formatted="false">"Endspurt! 💪"</string>
+    <string name="notifSprint60" formatted="false">"Nur noch 1h bis %{hours}h."</string>
+    <string name="notifSprint30" formatted="false">"Nur noch 30 Min bis %{hours}h."</string>
+    <string name="notifGoalTitle" formatted="false">"Ziel erreicht! 🏆"</string>
+    <string name="notifGoalBody" formatted="false">"Du hast %{hours}h geschafft. Guten Appetit!"</string>
+    <string name="notifFastTimeTitle" formatted="false">"Fastenzeit! 🔒"</string>
+    <string name="notifFastTimeBody" formatted="false">"Deine %{hours}h Essenszeit ist vorbei."</string>
+    <string name="statsAvgStartTime" formatted="false">"Ø Uhrzeit Fastenstart"</string>
+    <string name="statsAvgEndTime" formatted="false">"Ø Uhrzeit Fastenende"</string>
+    <string name="statsSuccess" formatted="false">"Erfolg"</string>
+    <string name="statsAvgFastShort" formatted="false">"Ø Fasten"</string>
+    <string name="statsSuccessful" formatted="false">"Erfolgreich"</string>
+    <string name="statsSuccessRate" formatted="false">"Erfolgsrate"</string>
+    <string name="statsSeriesOverview" formatted="false">"🔥 Serien-Übersicht"</string>
+    <string name="onboardSkip" formatted="false">"Überspringen (Neu starten)"</string>
+    <string name="btnExportShareFull" formatted="false">"📤  Exportieren &amp; Teilen"</string>
+    <string name="btnPickBackup" formatted="false">"📥  Backup-Datei auswählen"</string>
+    <string name="alertJokerRedeemedTitle" formatted="false">"Joker eingelöst! 🎟️"</string>
+    <string name="jokerQueueTomorrowMsg" formatted="false">"Dein heutiger Tag ist bereits erfolgreich. Möchtest du einen Joker für MORGEN vormerken?"</string>
+    <string name="vacationPlannedTitle" formatted="false">"Urlaub geplant ✓"</string>
+    <string name="vacationStartedTitle" formatted="false">"Schönen Urlaub! 🌴"</string>
+    <string name="vacationProtectedUntil" formatted="false">"Dein Streak ist geschützt bis zum %{date}."</string>
+    <string name="vacationProtectedFrom" formatted="false">"Dein Streak wird ab dann automatisch geschützt."</string>
+    <string name="vacationPlannedFromTo" formatted="false">"Urlaub eingetragen vom %{start} bis zum %{end}. Dein Streak wird ab dann automatisch geschützt."</string>
+    <string name="deleteJokerEntryMsg" formatted="false">"Joker-Eintrag löschen? Der Joker wird zurückerstattet."</string>
+    <string name="deleteEntryMsg" formatted="false">"Eintrag wirklich löschen?"</string>
+    <string name="vacationActiveTitle" formatted="false">"🌴 Urlaubsmodus aktiv"</string>
+    <string name="statsPRCaps" formatted="false">"🏅 PERSÖNLICHER REKORD"</string>
+    <string name="statsLongestCaps" formatted="false">"🏆 LÄNGSTE SERIE"</string>
+    <string name="statsAvgOvershoot" formatted="false">"📏 Ø ÜBERSCHREITUNG BEI ERFOLG"</string>
+    <string name="timeLabel" formatted="false">"Uhrzeit"</string>
+    <string name="statsNotReachedNoEntry" formatted="false">"Nicht erreicht / Kein Eintrag"</string>
+    <string name="statsNotReached" formatted="false">"Nicht erreicht"</string>
+    <string name="trendPositive" formatted="false">"↑ Trend positiv"</string>
+    <string name="trendNegative" formatted="false">"↓ Trend negativ"</string>
+    <string name="trendStable" formatted="false">"→ Stabil"</string>
+    <string name="startTimeLabel" formatted="false">"Startzeit"</string>
+    <string name="endTimeLabel" formatted="false">"Endzeit"</string>
+    <string name="adjustStartTime" formatted="false">"Startzeit anpassen"</string>
+    <string name="modalAddEntry" formatted="false">"Eintrag hinzufügen"</string>
+    <string name="modalEditEntry" formatted="false">"Eintrag bearbeiten"</string>
+    <string name="btnCancel" formatted="false">"Abbrechen"</string>
+    <string name="btnSave" formatted="false">"Speichern"</string>
+    <string name="btnClose" formatted="false">"Schließen"</string>
+    <string name="understood" formatted="false">"Alles klar"</string>
+    <string name="bonusModalTitle" formatted="false">"🎟️ Joker verdienen"</string>
+    <string name="bonusModalSubtitle" formatted="false">"So kommst du an neue Joker:"</string>
+    <string name="bonusBaseHead" formatted="false">"Basis: +1 Joker"</string>
+    <string name="bonusBaseText" formatted="false">"Für je 7 gefastete Tage in Folge – unabhängig vom Wochentag. Noch %{left} von 7 Tagen."</string>
+    <string name="bonusStreakHead" formatted="false">"Durchhalten: +2 Joker"</string>
+    <string name="bonusStreakText" formatted="false">"Alle 90 Fastentage – ein echter Meilenstein. Tag %{done} von 90 – noch %{left} Tage."</string>
+    <string name="bonusAnniversaryHead" formatted="false">"App-Jahrestag: +10 Joker"</string>
+    <string name="bonusAnniversaryText" formatted="false">"Noch %{days} Tage bis zu deinem nächsten FastenTracker-Jahrestag."</string>
+    <string name="bonusAnniversaryToday" formatted="false">"🎉 Heute ist dein Jahrestag – der Bonus wird beim nächsten Fasten gutgeschrieben!"</string>
+    <string name="bonusOvertimeHead" formatted="false">"Überstunden-Woche: +3 Joker"</string>
+    <string name="bonusOvertimeTextPlus" formatted="false">"Diese Kalenderwoche (Mo–So): Dein Schnitt liegt +%{delta} Std über dem Ziel. Ab Ø +1 Std (bei ≥6 Fasten) gibt es +3 Joker!"</string>
+    <string name="bonusOvertimeTextMinus" formatted="false">"Dein Schnitt liegt %{delta} Std unter dem Ziel. Für +3 Joker brauchst du Ø 1 Std über Ziel (bei ≥6 Fasten)."</string>
+    <string name="bonusOvertimeReached" formatted="false">"✓ Diese Woche bereits erreicht!"</string>
+    <string name="bonusCleanRunHead" formatted="false">"7 Tage ohne Joker: +1 Joker"</string>
+    <string name="bonusCleanRunText" formatted="false">"%{done} von 7 sauberen Fastentagen am Stück – noch %{left}. Ein Joker oder eine Gnadenfrist startet den Lauf neu, Urlaub pausiert ihn."</string>
+    <string name="bonusRecordHead" formatted="false">"Neuer Rekord: +1 Joker"</string>
+    <string name="bonusRecordText" formatted="false">"Dein Rekord steht bei %{pr}. Überbiete ihn um mind. 1 Minute für +1 Joker!"</string>
+    <string name="bonusRecordNone" formatted="false">"Faste deine erste Einheit, um einen Rekord aufzustellen."</string>
+    <string name="bonusInfoHint" formatted="false">"Tippen für alle Joker-Boni"</string>
+    <string name="jokerLogTitle" formatted="false">"Joker-Verlauf"</string>
+    <string name="jokerLogEmpty" formatted="false">"Noch keine Joker-Bewegungen aufgezeichnet."</string>
+    <string name="jokerLogReasonBase" formatted="false">"Basis (7 Fastentage)"</string>
+    <string name="jokerLogReasonPersistence" formatted="false">"Durchhalten (90 Tage)"</string>
+    <string name="jokerLogReasonOvertime" formatted="false">"Überstunden-Woche"</string>
+    <string name="jokerLogReasonPerfect" formatted="false">"Perfekte Woche"</string>
+    <string name="jokerLogReasonCleanRun" formatted="false">"7 Tage ohne Joker"</string>
+    <string name="jokerLogReasonRecord" formatted="false">"Neuer Rekord"</string>
+    <string name="jokerLogReasonAnniversary" formatted="false">"App-Jahrestag"</string>
+    <string name="jokerLogReasonRefund" formatted="false">"Rückerstattung"</string>
+    <string name="jokerLogReasonImport" formatted="false">"Import (Altbestand)"</string>
+    <string name="jokerLogReasonUnknown" formatted="false">"Verdient"</string>
+    <string name="jokerLogUsed" formatted="false">"Joker eingesetzt"</string>
+    <string name="jokerLogExpires" formatted="false">"gültig bis %{date}"</string>
+    <string name="jokerLogNoExpiry" formatted="false">"kein Verfall"</string>
+    <string name="jokerLogSpent" formatted="false">"verbraucht"</string>
+    <string name="wheelDay" formatted="false">"TAG"</string>
+    <string name="wheelMonth" formatted="false">"MON"</string>
+    <string name="wheelYear" formatted="false">"JAHR"</string>
+    <string name="wheelHour" formatted="false">"STD"</string>
+    <string name="wheelMinute" formatted="false">"MIN"</string>
+    <string name="btnSet" formatted="false">"Setzen"</string>
+    <string name="jokerChartTitle" formatted="false">"Bestand im Zeitverlauf"</string>
+    <string name="jokerChartEarned" formatted="false">"Verdient"</string>
+    <string name="jokerChartImported" formatted="false">"Altbestand"</string>
+    <string name="jokerChartToday" formatted="false">"Heute"</string>
+    <string name="jokerChartForecastNote" formatted="false">"Ab heute: Prognose ohne neue Verdienste"</string>
+    <string name="jokerChartNoHistory" formatted="false">"Vergangenheit wird ab jetzt aufgezeichnet"</string>
+    <string name="jokerChartHint" formatted="false">"Lange auf einen Balken drücken für Details"</string>
+    <string name="jokerChartWeekOf" formatted="false">"Woche ab %{date}"</string>
+    <string name="jokerChartTotal" formatted="false">"Gesamt"</string>
+    <string name="jokerChartForecastTag" formatted="false">"Prognose"</string>
+    <string name="jokerChartNoDataTag" formatted="false">"keine Aufzeichnung"</string>
+    <string name="jokerLogReasonSpent" formatted="false">"Joker eingesetzt"</string>
+    <string name="jokerLogReasonSpentImport" formatted="false">"Joker eingesetzt (Altbestand)"</string>
+    <string name="jokerLogReasonExpired" formatted="false">"Verfallen ⌛"</string>
+    <string name="jokerLogReasonImportDecay" formatted="false">"Altbestand-Zerfall (Woche) ⌛"</string>
+    <string name="alertJokerExpiredTitle" formatted="false">"Joker abgelaufen ⌛"</string>
+    <string name="alertJokerExpiredMsg" formatted="false">"%{count} Joker sind abgelaufen. Aktueller Bestand: %{total}."</string>
+    <string name="jokerImportLegacy" formatted="false">"Importierter Altbestand: %{remaining} von ursprünglich %{orig} Jokern\nDieser Altbestand verfällt restlos am: %{date}"</string>
+    <string name="btnOk" formatted="false">"OK"</string>
+    <string name="app_name" formatted="false">"FastenTracker"</string>
+    <string name="backupSaved" formatted="false">"Backup gespeichert ✓"</string>
+    <string name="diagExact" formatted="false">"Exakte Alarme"</string>
+    <string name="diagPermission" formatted="false">"Benachrichtigungen erlaubt"</string>
+    <string name="hcPermissionDenied" formatted="false">"Ohne Schreibrecht für „Ernährung“ kann FastenTracker nichts an Health Connect übertragen. Du kannst die Berechtigung jederzeit in Health Connect erteilen."</string>
+    <string name="hcUnavailable" formatted="false">"Health Connect ist auf diesem Gerät nicht verfügbar oder muss aktualisiert werden."</string>
+    <string name="hcPrivacyTitle" formatted="false">"FastenTracker &amp; Health Connect"</string>
+    <string name="hcPrivacyBody" formatted="false">"FastenTracker schreibt ausschließlich den Beginn jedes Fastens als Ernährungseintrag („letzte Mahlzeit“) nach Health Connect – einen Eintrag pro Tag, nur für die letzten 35 Tage. Es werden keine Daten aus Health Connect gelesen und nichts verlässt dein Gerät. Die Übertragung ist optional und lässt sich in den Einstellungen jederzeit abschalten."</string>
+    <string name="notifPermissionMissing" formatted="false">"Benachrichtigungen sind für FastenTracker nicht erlaubt. Bitte in den Android-Einstellungen aktivieren."</string>
+    <string name="statsPRDateOn" formatted="false">"erreicht am %{date}"</string>
+    <string name="statsVsMonth" formatted="false">"%{diff}% im Vergleich zu %{month}"</string>
+    <string name="trendThisWeek" formatted="false">"Diese W."</string>
+    <string name="trendWeeksAgo" formatted="false">"Vor %{n}W"</string>
+    <string name="unitShortYMWD" formatted="false">"J,M,W,T"</string>
+    <string name="serieCurrentCaps" formatted="false">"AKTUELLE SERIE"</string>
+    <string name="serieProgressCaps" formatted="false">"FORTSCHRITT"</string>
+    <string name="jokerChartTapHint" formatted="false">"Auf einen Balken tippen für Details"</string>
+    <string name="jokerValidityToggle" formatted="false">"Gültigkeit der %{n} aktiven Joker"</string>
+    <string name="legacyImportTitle" formatted="false">"Daten übernommen ✓"</string>
+    <string name="legacyImportMsg" formatted="false">"Deine Daten aus FastenTracker 3 wurden automatisch übernommen: %{entries} Einträge, Serie %{streak} Tage."</string>
+    <string name="weekdayGoalsTitle" formatted="false">"Ziel je Wochentag"</string>
+    <string name="weekdayGoalsHint" formatted="false">"Eigenes Fastenziel für jeden Tag, z. B. kürzer an Trainingstagen. Maßgeblich ist der Tag, an dem das Fasten beginnt. Joker, Gnadenfrist und Statistik richten sich nach dem jeweiligen Tagesziel."</string>
+    <string name="weekdayGoalsDefaultHint" formatted="false">"Standardziel – gilt, solange „Ziel je Wochentag“ aus ist."</string>
+    <string name="targetChooseDay" formatted="false">"ZIEL FÜR %{day}"</string>
+    <string name="circleGoalAvg" formatted="false">"Ø Ziel: %{hours} Std."</string>
+    <string name="countdownChannel" formatted="false">"Countdown letzte Stunde"</string>
+    <string name="countdownFastTitle" formatted="false">"Endspurt – dein Fastenziel naht"</string>
+    <string name="countdownEatTitle" formatted="false">"Essenszeit endet bald"</string>
+    <string name="countdownBody" formatted="false">"um %{time} Uhr"</string>
+    <string name="settingsCountdown" formatted="false">"⏳ Countdown in der letzten Stunde"</string>
+    <string name="settingsCountdownHint" formatted="false">"Zeigt in der letzten Stunde vor dem Ziel bzw. vor Ende der Essenszeit eine stille Benachrichtigung mit Restzeit."</string>
+    <string name="autoBackupTitle" formatted="false">"Automatisch sichern"</string>
+    <string name="autoBackupFolder" formatted="false">"Ordner: %{folder}"</string>
+    <string name="autoBackupNoFolder" formatted="false">"Kein Ordner gewählt – du wirst stattdessen erinnert."</string>
+    <string name="autoBackupLast" formatted="false">"Letzte automatische Sicherung: %{date}"</string>
+    <string name="autoBackupPick" formatted="false">"Ordner wählen"</string>
+    <string name="autoBackupChange" formatted="false">"Ordner ändern"</string>
+    <string name="autoBackupRemove" formatted="false">"Entfernen"</string>
+    <string name="autoBackupSchedule" formatted="false">"🔁 Wöchentlich sichern"</string>
+    <string name="autoBackupScheduleInfo" formatted="false">"Jeden %{day} um %{time} Uhr automatisch in „%{folder}“. Die letzten %{keep} Sicherungen bleiben erhalten."</string>
+    <string name="autoBackupFirstOk" formatted="false">"Erste Sicherung in „%{folder}“ gespeichert. Ab jetzt sichert FastenTracker wöchentlich von selbst."</string>
+    <string name="autoBackupFailed" formatted="false">"In diesen Ordner konnte nicht geschrieben werden. Bitte einen anderen Ordner wählen."</string>
+    <string name="undoEntryDeleted" formatted="false">"Eintrag gelöscht"</string>
+    <string name="undoJokerDeleted" formatted="false">"Joker-Eintrag gelöscht – Joker zurückerstattet"</string>
+    <string name="undoAction" formatted="false">"Rückgängig"</string>
+    <string name="onboardIntro" formatted="false">"Dein Begleiter fürs Intervallfasten: Timer, Serie, Joker für schwierige Tage und ein Wochenbericht, der dir zeigt, was funktioniert."</string>
+    <string name="onboardBonusHead" formatted="false">"Mehr Joker verdienen"</string>
+    <string name="onboardBonusBody" formatted="false">"Extra-Joker gibt es z. B. für 7 Tage ohne Joker, eine Überstunden-Woche oder einen neuen Rekord. Alle Boni findest du später unter Verlauf › Wochen-Fortschritt."</string>
+    <string name="onboardGoalTitle" formatted="false">"Dein Fastenziel"</string>
+    <string name="onboardGoalText" formatted="false">"Wie viele Stunden möchtest du täglich fasten? Das lässt sich jederzeit ändern."</string>
+    <string name="onboardDataTitle" formatted="false">"SCHON DATEN VORHANDEN?"</string>
+    <string name="onboardMigrateToggle" formatted="false">"Serie aus einer anderen App übernehmen"</string>
+    <string name="onboardBack" formatted="false">"Zurück"</string>
+    <string name="onboardSkipIntro" formatted="false">"Überspringen"</string>
+    <string name="onboardNext" formatted="false">"Weiter"</string>
+    <string name="infoPhasesHead" formatted="false">"Hinweis zu den Fastenphasen"</string>
+    <string name="infoPhasesBody" formatted="false">"Die Phasen im Kreis (z. B. Ketose, Autophagie) sind grobe Richtwerte – wann der Körper umschaltet, ist individuell sehr verschieden. FastenTracker ersetzt keine medizinische Beratung; bei Vorerkrankungen bitte ärztlich abklären."</string>
+</resources>
