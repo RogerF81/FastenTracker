@@ -11,7 +11,7 @@ plugins {
 // ------------------------------------------------------------------ Version & Build-Nummer
 // Wie in 3.x: versionName = 4.0.0_JJJJMMTT_HHMM (Debug zusätzlich _debug), versionCode = JJJJMMTT.
 // Die App zeigt BuildConfig.VERSION_NAME in den Einstellungen an.
-val baseVersion = "4.0.0-beta.1"
+val baseVersion = "4.0.0-beta1"
 val buildTime: LocalDateTime = LocalDateTime.now()
 val buildStamp: String = buildTime.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm"))
 

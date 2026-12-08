@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0-beta.1
+## 4.0.0-beta1
 
 Complete native rewrite in Kotlin and Jetpack Compose (previously React Native/Expo).
 
