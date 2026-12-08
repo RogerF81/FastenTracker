@@ -55,6 +55,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -328,10 +330,10 @@ private fun BonusDialog(vm: AppViewModel, s: AppState, onDismiss: () -> Unit) {
 }
 
 
-/** Joker-Bestand je Woche wie in 3.x: 3 Wochen zurück, heute, 5 Wochen Prognose, über die volle Breite. Antippen zeigt Details. */
+/** Joker-Bestand je Woche wie in 3.x: 12 Wochen zurück, 12 Wochen Prognose, seitlich scrollbar (Vorbild: Fastenstatistik). Antippen zeigt Details. */
 @Composable
 private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
-    val series = remember(s) { vm.stats.jokerBalanceSeries(s, weeksBack = 3, weeksAhead = 5) }
+    val series = remember(s) { vm.stats.jokerBalanceSeries(s, weeksBack = 12, weeksAhead = 12) }
     var selected by remember(s) { mutableStateOf<Int?>(null) }
     val maxTotal = maxOf(1, series.maxOf { it.total })
     val axisMax = maxOf(4, ((maxTotal * 1.4).toInt() + 3) / 4 * 4) // etwas Luft nach oben, wie in 3.x
@@ -358,16 +360,21 @@ private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
             Text("$axisMax", color = Color(0xFF475569), fontSize = 11.sp)
             Text("0", color = Color(0xFF475569), fontSize = 11.sp)
         }
-        Column(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().height(chartH), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                series.forEachIndexed { i, b ->
-                    // Vergangenheit kräftig, Prognose gedämpft
-                    val joker = if (b.isFuture) Color(0xFF6B2E8C) else if (!b.hasData) FtColors.Joker.copy(alpha = 0.3f) else FtColors.Joker
-                    val cyan = if (b.isFuture) Color(0xFF14707F) else if (!b.hasData) FtColors.Cyan.copy(alpha = 0.3f) else FtColors.Cyan
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().clickable { selected = if (selected == i) null else i },
-                        verticalArrangement = Arrangement.Bottom,
-                    ) {
+        // Feste Spaltenbreite wie in der Fastenstatistik: jede Woche beschriftet, seitlich scrollbar.
+        // Start so, dass „Heute“ mit drei Wochen Vorlauf links sichtbar ist und die Prognose rechts folgt.
+        val todayIdx = series.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (todayIdx - 3).coerceAtLeast(0))
+        LazyRow(Modifier.weight(1f), state = listState, verticalAlignment = Alignment.Bottom) {
+            items(series.size) { i ->
+                val b = series[i]
+                // Vergangenheit kräftig, Prognose gedämpft
+                val joker = if (b.isFuture) Color(0xFF6B2E8C) else if (!b.hasData) FtColors.Joker.copy(alpha = 0.3f) else FtColors.Joker
+                val cyan = if (b.isFuture) Color(0xFF14707F) else if (!b.hasData) FtColors.Cyan.copy(alpha = 0.3f) else FtColors.Cyan
+                Column(
+                    Modifier.width(40.dp).clickable { selected = if (selected == i) null else i }.padding(horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(Modifier.fillMaxWidth().height(chartH), verticalArrangement = Arrangement.Bottom) {
                         val jH = (b.earned.toFloat() / axisMax * chartH.value).dp
                         val iH = (b.imported.toFloat() / axisMax * chartH.value).dp
                         val shapeTop = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
@@ -375,24 +382,12 @@ private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
                         if (b.imported > 0) Box(Modifier.fillMaxWidth().height(iH).background(cyan, if (b.earned > 0) RoundedCornerShape(0.dp) else shapeTop))
                         if (selected == i) Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White))
                     }
-                }
-            }
-            // Nur jede zweite Woche beschriften, ausgehend von „Heute“ – sonst wird es zu eng. Details per Antippen.
-            val todayIdx = series.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                series.forEachIndexed { i, b ->
                     Text(
-                        when {
-                            b.isCurrent -> tr(R.string.jokerChartToday)
-                            (i - todayIdx) % 2 != 0 -> ""
-                            else -> "${b.weekStart.dayOfMonth}.${b.weekStart.monthValue}."
-                        },
-                        color = if (b.isCurrent) FtColors.Orange else Color(0xFF64748B), fontSize = 10.sp, maxLines = 1,
+                        if (b.isCurrent) tr(R.string.jokerChartToday) else "${b.weekStart.dayOfMonth}.${b.weekStart.monthValue}.",
+                        color = if (b.isCurrent) FtColors.Orange else Color(0xFF64748B), fontSize = 11.sp, maxLines = 1,
                         softWrap = false, overflow = TextOverflow.Visible,
                         fontWeight = if (b.isCurrent) FontWeight.Bold else FontWeight.Normal,
-                        textAlign = TextAlign.Center,
-                        // Schmale Spalten (9 Wochen): „30.11.“ darf mittig in den Abstand ragen statt „30.1“ zu zeigen
-                        modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
+                        modifier = Modifier.padding(top = 6.dp).wrapContentWidth(unbounded = true),
                     )
                 }
             }
