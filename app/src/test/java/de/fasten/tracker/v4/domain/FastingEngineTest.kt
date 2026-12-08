@@ -295,4 +295,13 @@ class FastingEngineTest {
         assertEquals(20, stats.balanceWeeksBack(s))
         assertEquals(21, stats.jokerBalanceSeries(s, weeksBack = 20, weeksAhead = 0).size)
     }
+
+    @Test fun jokersCountedByStartDay() {
+        val (_, e) = newEngine(at(2026, 6, 1, 8))
+        val st = Stats(e, zone)
+        fun joker(y: Int, m: Int, d: Int, h: Int) = at(y, m, d, h).let { FastEntry("j$d$h", it, it, 0, true, EntryType.JOKER) }
+        // Mi 3.6. morgens eingelöst → Fasten begann Di; Do 4.6. 23:59 (Lücke nachgetragen) → Mi; Mo 1.6. → So
+        val counts = st.jokersByStartDay(listOf(joker(2026, 6, 3, 9), joker(2026, 6, 10, 9), joker(2026, 6, 4, 23), joker(2026, 6, 1, 9)))
+        assertEquals(listOf(0, 2, 1, 0, 0, 0, 1), counts)
+    }
 }

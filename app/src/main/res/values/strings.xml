@@ -73,6 +73,8 @@
     <string name="stats4WeekTrend" formatted="false">"📈 4-WEEK TREND"</string>
     <string name="statsActivity" formatted="false">"🟩 ACTIVITY (Last 28 Days)"</string>
     <string name="statsQuality" formatted="false">"⚡ FASTING QUALITY (last 14 days) ⓘ"</string>
+    <string name="statsJokerWeekday" formatted="false">"🃏 JOKERS BY WEEKDAY"</string>
+    <string name="statsJokerWeekdayHint" formatted="false">"%{total} jokers, assigned to the day the missed fast started – the day whose goal you would adjust under “Goal per weekday”."</string>
     <string name="statsWeekday" formatted="false">"📊 WEEKDAY ANALYSIS"</string>
     <string name="statsMonthlyTrend" formatted="false">"📆 MONTHLY TREND (6 Months)"</string>
     <string name="statsFastingStats" formatted="false">"Fasting Stats"</string>
