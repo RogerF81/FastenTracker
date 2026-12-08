@@ -312,6 +312,28 @@ private fun AdvancedStats(vm: AppViewModel, s: AppState, ov: Stats.Overview) {
                     }
                 }
             }
+            Text(tr(R.string.statsWeekdayHint), color = Color(0xFF475569), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+
+        // Joker nach Wochentag (Starttag des verfehlten Fastens) – zeigt, ob ein Wochentagsziel helfen würde
+        val jokerTotal = ov.jokerWeekday.sum()
+        if (jokerTotal >= 3) Block {
+            BlockTitle(tr(R.string.statsJokerWeekday))
+            val maxCount = ov.jokerWeekday.max()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+                java.time.DayOfWeek.entries.forEachIndexed { i, d ->
+                    val n = ov.jokerWeekday[i]
+                    val top = n == maxCount && n > 0
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$n", color = if (top) FtColors.Joker else FtColors.SubText, fontSize = 11.sp, fontWeight = if (top) FontWeight.Bold else FontWeight.Normal)
+                        Box(Modifier.padding(top = 2.dp).fillMaxWidth().height(max(4f, n.toFloat() / maxCount * 44f).dp)
+                            .background(if (top) FtColors.Joker else FtColors.Joker.copy(alpha = 0.45f), RoundedCornerShape(4.dp)))
+                        Text(d.getDisplayName(TextStyle.SHORT, Locale.getDefault()), color = FtColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text("${(n * 100.0 / jokerTotal).roundToInt()}%", color = FtColors.Border, fontSize = 9.sp)
+                    }
+                }
+            }
+            Text(tr(R.string.statsJokerWeekdayHint, "total" to jokerTotal), color = Color(0xFF475569), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         }
 
         // Monatlicher Trend

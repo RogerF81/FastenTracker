@@ -42,6 +42,8 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
         val monthlyTrend: List<MonthStat>,
         val prDate: LocalDate?,
         val longestRun: Run?,
+        /** Eingelöste Joker je Starttag des verfehlten Fastens, Montag..Sonntag. */
+        val jokerWeekday: List<Int> = List(7) { 0 },
     )
 
     data class WeekdayStat(val day: DayOfWeek, val successRate: Int?, val avgMs: Long?, val count: Int = 0)
@@ -49,6 +51,23 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
     data class MonthOverview(val success: Int, val fail: Int, val notTracked: Int, val trackableDays: Int)
     data class MonthStat(val month: java.time.YearMonth, val rate: Int?, val count: Int)
     data class Run(val length: Int, val from: LocalDate, val to: LocalDate)
+
+    /**
+     * Joker je Wochentag, an dem das verfehlte Fasten begann (Mo..So).
+     * Ein Joker trägt das Datum seines Fastentags (= Endtag, wie bei Streak und Gnadenfrist);
+     * das Fasten begann am Vorabend. Diese Zuordnung passt zu „Ziel je Wochentag“, das ebenfalls
+     * am Starttag hängt.
+     */
+    fun jokersByStartDay(jokers: List<FastEntry>): List<Int> {
+        val counts = IntArray(7)
+        jokers.forEach { counts[startDayOf(it).value - 1]++ }
+        return counts.toList()
+    }
+
+    /** Starttag eines Eintrags: bei Fasten der echte Beginn, bei Jokern der Vorabend des Fastentags. */
+    private fun startDayOf(e: FastEntry): DayOfWeek =
+        if (e.type == EntryType.JOKER) e.end.atZone(zone).toLocalDate().minusDays(1).dayOfWeek
+        else e.start.atZone(zone).dayOfWeek
 
     fun overview(s: AppState): Overview {
         val now = engine.now()
@@ -60,18 +79,22 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
         val sorted = successful.map { it.durationMs }.sorted()
         val median = if (sorted.isEmpty()) null else if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
 
+        // Nach Starttag des Fastens (wie „Ziel je Wochentag“ und „Joker nach Wochentag“).
+        // Ein eingelöster Joker zählt als verfehltes Ziel, nicht als Erfolg – sonst sähe gerade der
+        // Tag, an dem es am häufigsten scheitert, besonders gut aus. Gnadenfrist zählt als Erfolg.
         val weekday = DayOfWeek.entries.map { d ->
-            val onDay = s.history.filter { (it.type == EntryType.FAST || it.type == EntryType.JOKER) && it.end.atZone(zone).dayOfWeek == d }
+            val onDay = s.history.filter { (it.type == EntryType.FAST || it.type == EntryType.JOKER) && startDayOf(it) == d }
             val f = onDay.filter { it.type == EntryType.FAST && (it.targetReached || it.usedGrace) }
             WeekdayStat(
                 d,
-                if (onDay.isEmpty()) null else (onDay.count { it.targetReached || it.usedGrace } * 100.0 / onDay.size).roundToInt(),
+                if (onDay.isEmpty()) null else (f.size * 100.0 / onDay.size).roundToInt(),
                 if (f.isEmpty()) null else f.sumOf { it.durationMs } / f.size,
                 onDay.size,
             )
         }
 
         val jokers = s.history.filter { it.type == EntryType.JOKER }
+        val jokerWeekday = jokersByStartDay(jokers)
         val jokersPerMonth = if (jokers.isEmpty()) 0.0 else {
             val oldest = jokers.minOf { it.end }
             jokers.size / maxOf(1.0, Duration.between(oldest, now).toMillis() / (30.0 * 86_400_000))
@@ -91,6 +114,7 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
             consistency = consistencyScore(fasts),
             quality = qualityScore(s, fasts),
             weekday = weekday,
+            jokerWeekday = jokerWeekday,
             month = monthOverview(s, today),
             weekTrend = (3 downTo 0).map { i ->
                 val ws = engine.startOfWeek().minusWeeks(i.toLong())
