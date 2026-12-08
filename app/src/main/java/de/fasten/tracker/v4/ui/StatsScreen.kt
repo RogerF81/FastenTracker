@@ -82,10 +82,10 @@ fun StatsScreen(vm: AppViewModel, s: AppState) {
     var offset by rememberSaveable { mutableIntStateOf(0) }
     val maxOffset = remember(s) { stats.maxReportOffset(s) }
     val report = remember(s, offset) { stats.report(s, offset) }
-    var openReport by rememberSaveable { mutableStateOf(true) }
-    var openStats by rememberSaveable { mutableStateOf(true) }
-    var openAdv by rememberSaveable { mutableStateOf(false) }
-    var openChart by rememberSaveable { mutableStateOf(false) }
+    var openReport by rememberPersistentFlag("stats.openReport", true)
+    var openStats by rememberPersistentFlag("stats.openStats", true)
+    var openAdv by rememberPersistentFlag("stats.openAdv", false)
+    var openChart by rememberPersistentFlag("stats.openChart", false)
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
 
