@@ -116,9 +116,13 @@ data class EngineResult(val state: AppState, val events: List<EngineEvent> = emp
 
 enum class JokerCheck { NO_JOKERS, LIMIT_REACHED, ASK_TOMORROW, ASK_TODAY }
 
+/** Erlaubter Bereich für Wochentagsziele (Untergrenze 12 h, damit „Ziel je Wochentag“ kein Schlupfloch für Joker wird). */
+const val WEEKDAY_TARGET_MIN = 12
+const val WEEKDAY_TARGET_MAX = 23
+
 /** Fastenziel für ein Fasten, das an diesem Wochentag beginnt. Ohne Wochentagsziele gilt [AppState.targetHours]. */
 fun AppState.targetOn(day: java.time.DayOfWeek): Int =
-    if (weekdayGoalsEnabled && weekdayTargets.size == 7) weekdayTargets[day.value - 1].coerceIn(1, 23) else targetHours
+    if (weekdayGoalsEnabled && weekdayTargets.size == 7) weekdayTargets[day.value - 1].coerceIn(WEEKDAY_TARGET_MIN, WEEKDAY_TARGET_MAX) else targetHours
 
 /** Ziel eines Fastens, das zu diesem Zeitpunkt beginnt (Wochentag des Starts). */
 fun AppState.targetForStart(start: java.time.Instant, zone: java.time.ZoneId): Int = targetOn(start.atZone(zone).dayOfWeek)

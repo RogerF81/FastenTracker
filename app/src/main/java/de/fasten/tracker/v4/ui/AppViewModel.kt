@@ -8,6 +8,8 @@ import de.fasten.tracker.v4.R
 import de.fasten.tracker.v4.data.BackupCodec
 import de.fasten.tracker.v4.data.LegacyImport
 import de.fasten.tracker.v4.data.StateStore
+import de.fasten.tracker.v4.domain.WEEKDAY_TARGET_MAX
+import de.fasten.tracker.v4.domain.WEEKDAY_TARGET_MIN
 import de.fasten.tracker.v4.domain.AppState
 import de.fasten.tracker.v4.domain.BonusReason
 import de.fasten.tracker.v4.domain.EngineEvent
@@ -272,14 +274,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         // Noch nie individuell eingestellt (alle Tage gleich) → mit dem bisherigen Ziel vorbelegen
         val fresh = s.weekdayTargets.size != 7 || s.weekdayTargets.distinct().size == 1
-        commit(s.copy(weekdayGoalsEnabled = on, weekdayTargets = if (on && fresh) List(7) { s.targetHours } else s.weekdayTargets))
+        commit(s.copy(weekdayGoalsEnabled = on, weekdayTargets = if (on && fresh) List(7) { s.targetHours.coerceIn(WEEKDAY_TARGET_MIN, WEEKDAY_TARGET_MAX) } else s.weekdayTargets))
     }
 
     /** Ziel für einen Wochentag setzen (Montag = 1 … Sonntag = 7). */
     fun setWeekdayTarget(day: java.time.DayOfWeek, h: Int) {
         val s = _state.value
-        val list = (if (s.weekdayTargets.size == 7) s.weekdayTargets else List(7) { s.targetHours }).toMutableList()
-        list[day.value - 1] = h.coerceIn(1, 23)
+        val list = (if (s.weekdayTargets.size == 7) s.weekdayTargets else List(7) { s.targetHours.coerceIn(WEEKDAY_TARGET_MIN, WEEKDAY_TARGET_MAX) }).toMutableList()
+        list[day.value - 1] = h.coerceIn(WEEKDAY_TARGET_MIN, WEEKDAY_TARGET_MAX)
         commit(s.copy(weekdayTargets = list))
     }
 

@@ -51,6 +51,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
+import de.fasten.tracker.v4.domain.WEEKDAY_TARGET_MAX
+import de.fasten.tracker.v4.domain.WEEKDAY_TARGET_MIN
 import de.fasten.tracker.v4.domain.targetOn
 
 @Composable
@@ -105,9 +107,9 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             Text("$h:${24 - h}", color = FtColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
-                            FilledTonalIconButton(onClick = { vm.setWeekdayTarget(day, h - 1) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, "-") }
+                            FilledTonalIconButton(onClick = { vm.setWeekdayTarget(day, h - 1) }, enabled = h > WEEKDAY_TARGET_MIN, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, "-") }
                             Text("${h}h", fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.width(44.dp), color = FtColors.Text)
-                            FilledTonalIconButton(onClick = { vm.setWeekdayTarget(day, h + 1) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, "+") }
+                            FilledTonalIconButton(onClick = { vm.setWeekdayTarget(day, h + 1) }, enabled = h < WEEKDAY_TARGET_MAX, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, "+") }
                         }
                     }
                 }

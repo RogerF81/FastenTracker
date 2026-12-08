@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import de.fasten.tracker.v4.R
 import de.fasten.tracker.v4.domain.AppState
 import de.fasten.tracker.v4.domain.JokerRules
+import de.fasten.tracker.v4.domain.WEEKDAY_TARGET_MIN
 import de.fasten.tracker.v4.domain.currentTarget
 import de.fasten.tracker.v4.ui.theme.FtColors
 import kotlinx.coroutines.delay
@@ -275,7 +276,7 @@ fun HomeScreen(vm: AppViewModel, s: AppState) {
                     else tr(R.string.targetChoose)
                     Text(label, color = FtColors.SubText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp, start = 10.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalIconButton(onClick = { vm.setTodayTarget(target - 1) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Remove, "-") }
+                        FilledTonalIconButton(onClick = { vm.setTodayTarget(target - 1) }, enabled = target > (if (s.weekdayGoalsEnabled) WEEKDAY_TARGET_MIN else 1), modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Remove, "-") }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${target}h", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text("$target:${24 - target}", color = FtColors.SubText, fontSize = 12.sp)
