@@ -184,6 +184,16 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
      * Wöchentlicher Joker-Bestand: Vergangenheit aus dem Joker-Log zurückgerechnet, aktuelle Woche = jetzt,
      * Zukunft = Prognose nur mit bekannten Verfallsdaten (keine neuen Verdienste).
      */
+    /**
+     * Wie viele Wochen das Joker-Diagramm zurückreicht: bis zur Woche der ältesten Daten
+     * (erstes Fasten oder erster Joker-Protokolleintrag), mindestens [min].
+     */
+    fun balanceWeeksBack(s: AppState, min: Int = 3): Int {
+        val first = listOfNotNull(engine.firstFastDate(s), s.jokerLog.minOfOrNull { it.date }?.let { engine.dateOf(it) }).minOrNull()
+            ?: return min
+        return java.time.temporal.ChronoUnit.WEEKS.between(engine.startOfWeek(first), engine.startOfWeek()).toInt().coerceAtLeast(min)
+    }
+
     fun jokerBalanceSeries(s: AppState, weeksBack: Int = 12, weeksAhead: Int = 12): List<BalanceWeek> {
         val now = engine.now()
         val thisMonday = engine.startOfWeek()

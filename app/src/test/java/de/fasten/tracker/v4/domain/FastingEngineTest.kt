@@ -282,4 +282,17 @@ class FastingEngineTest {
         // Allgemeines Ziel bleibt davon unberührt
         assertEquals(10, s.copy(targetHours = 10, weekdayGoalsEnabled = false).targetOn(java.time.DayOfWeek.MONDAY))
     }
+
+    @Test fun jokerChartReachesBackToFirstData() {
+        val (c, e) = newEngine(at(2026, 6, 1, 8)) // Montag
+        val stats = Stats(e, zone)
+        // Ohne Daten: Mindestumfang
+        assertEquals(3, stats.balanceWeeksBack(AppState()))
+        // Erstes Fasten 20 Wochen zurück → 20 Wochen
+        val start = at(2026, 6, 1, 8).minus(java.time.Duration.ofDays(20 * 7L))
+        val s = AppState(history = listOf(FastEntry(id = "x", start = start, end = start.plus(java.time.Duration.ofHours(16)),
+            durationMs = 16 * 3_600_000L, targetReached = true, type = EntryType.FAST)))
+        assertEquals(20, stats.balanceWeeksBack(s))
+        assertEquals(21, stats.jokerBalanceSeries(s, weeksBack = 20, weeksAhead = 0).size)
+    }
 }
