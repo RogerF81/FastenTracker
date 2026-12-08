@@ -330,10 +330,10 @@ private fun BonusDialog(vm: AppViewModel, s: AppState, onDismiss: () -> Unit) {
 }
 
 
-/** Joker-Bestand je Woche wie in 3.x: 12 Wochen zurück, 12 Wochen Prognose, seitlich scrollbar (Vorbild: Fastenstatistik). Antippen zeigt Details. */
+/** Joker-Bestand je Woche: zurück bis zu den ältesten Daten, 12 Wochen Prognose, seitlich scrollbar (Vorbild: Fastenstatistik). Antippen zeigt Details. */
 @Composable
 private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
-    val series = remember(s) { vm.stats.jokerBalanceSeries(s, weeksBack = 12, weeksAhead = 12) }
+    val series = remember(s) { vm.stats.jokerBalanceSeries(s, weeksBack = vm.stats.balanceWeeksBack(s), weeksAhead = 12) }
     var selected by remember(s) { mutableStateOf<Int?>(null) }
     val maxTotal = maxOf(1, series.maxOf { it.total })
     val axisMax = maxOf(4, ((maxTotal * 1.4).toInt() + 3) / 4 * 4) // etwas Luft nach oben, wie in 3.x
