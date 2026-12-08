@@ -304,4 +304,20 @@ class FastingEngineTest {
         val counts = st.jokersByStartDay(listOf(joker(2026, 6, 3, 9), joker(2026, 6, 10, 9), joker(2026, 6, 4, 23), joker(2026, 6, 1, 9)))
         assertEquals(listOf(0, 2, 1, 0, 0, 0, 1), counts)
     }
+
+    @Test fun weekdaySuccessCountsJokersAsMissed() {
+        val (_, e) = newEngine(at(2026, 6, 1, 8))
+        val st = Stats(e, zone)
+        fun fast(d: Int, ok: Boolean, grace: Boolean = false): FastEntry {
+            val start = at(2026, 6, d, 19) // Abendstart
+            return FastEntry("f$d", start, start.plus(java.time.Duration.ofHours(15)), 15 * 3_600_000L, ok, EntryType.FAST, usedGrace = grace)
+        }
+        val joker = at(2026, 6, 10, 9).let { FastEntry("j", it, it, 0, true, EntryType.JOKER) } // Fastentag Mi → Start Di
+        // Dienstage (2., 9.): ein Erfolg, ein Gnadenfrist-Erfolg, plus ein Joker → 2 von 3
+        val s = AppState(history = listOf(fast(2, true), fast(9, false, grace = true), joker, fast(3, false)))
+        val tue = st.overview(s).weekday.first { it.day == java.time.DayOfWeek.TUESDAY }
+        assertEquals(67, tue.successRate); assertEquals(3, tue.count)
+        // Mittwoch 3.: verfehlt → 0 %
+        assertEquals(0, st.overview(s).weekday.first { it.day == java.time.DayOfWeek.WEDNESDAY }.successRate)
+    }
 }

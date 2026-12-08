@@ -60,9 +60,14 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
      */
     fun jokersByStartDay(jokers: List<FastEntry>): List<Int> {
         val counts = IntArray(7)
-        jokers.forEach { counts[it.end.atZone(zone).toLocalDate().minusDays(1).dayOfWeek.value - 1]++ }
+        jokers.forEach { counts[startDayOf(it).value - 1]++ }
         return counts.toList()
     }
+
+    /** Starttag eines Eintrags: bei Fasten der echte Beginn, bei Jokern der Vorabend des Fastentags. */
+    private fun startDayOf(e: FastEntry): DayOfWeek =
+        if (e.type == EntryType.JOKER) e.end.atZone(zone).toLocalDate().minusDays(1).dayOfWeek
+        else e.start.atZone(zone).dayOfWeek
 
     fun overview(s: AppState): Overview {
         val now = engine.now()
@@ -74,12 +79,15 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
         val sorted = successful.map { it.durationMs }.sorted()
         val median = if (sorted.isEmpty()) null else if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
 
+        // Nach Starttag des Fastens (wie „Ziel je Wochentag“ und „Joker nach Wochentag“).
+        // Ein eingelöster Joker zählt als verfehltes Ziel, nicht als Erfolg – sonst sähe gerade der
+        // Tag, an dem es am häufigsten scheitert, besonders gut aus. Gnadenfrist zählt als Erfolg.
         val weekday = DayOfWeek.entries.map { d ->
-            val onDay = s.history.filter { (it.type == EntryType.FAST || it.type == EntryType.JOKER) && it.end.atZone(zone).dayOfWeek == d }
+            val onDay = s.history.filter { (it.type == EntryType.FAST || it.type == EntryType.JOKER) && startDayOf(it) == d }
             val f = onDay.filter { it.type == EntryType.FAST && (it.targetReached || it.usedGrace) }
             WeekdayStat(
                 d,
-                if (onDay.isEmpty()) null else (onDay.count { it.targetReached || it.usedGrace } * 100.0 / onDay.size).roundToInt(),
+                if (onDay.isEmpty()) null else (f.size * 100.0 / onDay.size).roundToInt(),
                 if (f.isEmpty()) null else f.sumOf { it.durationMs } / f.size,
                 onDay.size,
             )

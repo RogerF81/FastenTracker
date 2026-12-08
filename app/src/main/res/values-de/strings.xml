@@ -75,6 +75,7 @@
     <string name="statsQuality" formatted="false">"⚡ FASTENQUALITÄT (letzte 14 Tage) ⓘ"</string>
     <string name="statsJokerWeekday" formatted="false">"🃏 JOKER NACH WOCHENTAG"</string>
     <string name="statsJokerWeekdayHint" formatted="false">"%{total} Joker, zugeordnet dem Tag, an dem das verfehlte Fasten begann – also dem Tag, dessen Ziel du unter „Ziel je Wochentag“ anpassen würdest."</string>
+    <string name="statsWeekdayHint" formatted="false">"Erfolgsquote je Starttag des Fastens. Eingelöste Joker zählen als verfehlt, Gnadenfrist als erreicht."</string>
     <string name="statsWeekday" formatted="false">"📊 WOCHENTAG-ANALYSE"</string>
     <string name="statsMonthlyTrend" formatted="false">"📆 MONATLICHER TREND (6 Monate)"</string>
     <string name="statsFastingStats" formatted="false">"Fastenstatistik"</string>

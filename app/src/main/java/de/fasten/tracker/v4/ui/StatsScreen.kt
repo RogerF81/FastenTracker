@@ -312,6 +312,7 @@ private fun AdvancedStats(vm: AppViewModel, s: AppState, ov: Stats.Overview) {
                     }
                 }
             }
+            Text(tr(R.string.statsWeekdayHint), color = Color(0xFF475569), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         }
 
         // Joker nach Wochentag (Starttag des verfehlten Fastens) – zeigt, ob ein Wochentagsziel helfen würde
