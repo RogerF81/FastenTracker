@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +51,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -444,33 +446,42 @@ private fun PeriodChart(vm: AppViewModel, s: AppState) {
                 if (s.weekdayGoalsEnabled) tr(R.string.circleGoalAvg, "hours" to Fmt.hours1(target)) else tr(R.string.circleGoal, "hours" to s.targetHours),
                 color = FtColors.Muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.End))
             val chartH = 120.dp
-            // Wenige Balken (Woche) füllen die Breite, viele werden seitlich scrollbar (neueste rechts)
+            // Wenige Balken (Woche) füllen die Breite, viele werden seitlich scrollbar (neueste rechts).
+            // LazyRow mit reverseLayout startet von selbst ganz rechts – robuster als
+            // horizontalScroll(rememberScrollState(Int.MAX_VALUE)), das nicht zuverlässig scrollte.
             val fill = entries.size <= 10
-            Row(
-                (if (fill) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState(Int.MAX_VALUE))),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                entries.forEach { e ->
-                    val joker = e.type == EntryType.JOKER
-                    val vac = e.type == EntryType.VACATION
-                    val eTarget = targetOf(e)
-                    val h = if (joker || vac) eTarget else e.durationMs / 3_600_000.0
-                    val reached = e.targetReached || joker || vac
-                    val barH: Dp = if (joker || vac) chartH else max(4f, (h / maxH * chartH.value).toFloat()).dp
-                    val targetH: Dp = (eTarget / maxH * chartH.value).toFloat().dp
-                    val color = if (vac) FtColors.Cyan else if (joker) FtColors.Joker else if (reached) FtColors.Orange else FtColors.Border
-                    Column((if (fill) Modifier.weight(1f) else Modifier.width(40.dp)).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (vac) "🌴" else if (joker) "🎟️" else Fmt.hours1(h) + "h", color = FtColors.SubText, fontSize = 11.sp, maxLines = 1)
-                        Box(Modifier.height(chartH).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                            Box(
-                                Modifier.fillMaxWidth().height(barH).background(color, RoundedCornerShape(4.dp))
-                                    .let { if (!reached) it.border(BorderStroke(1.dp, Color(0xFF475569)), RoundedCornerShape(4.dp)) else it },
-                            )
-                            // Ziellinie
-                            Box(Modifier.align(Alignment.BottomCenter).offset(y = -targetH).fillMaxWidth().height(1.dp).background(Color(0x66FB923C)))
-                        }
-                        val d = vm.engine.dateOf(e.end)
-                        Text("${d.dayOfMonth}.${d.monthValue}.", color = Color(0xFF64748B), fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+            val bar: @Composable (FastEntry, Modifier) -> Unit = { e, mod ->
+                val joker = e.type == EntryType.JOKER
+                val vac = e.type == EntryType.VACATION
+                val eTarget = targetOf(e)
+                val h = if (joker || vac) eTarget else e.durationMs / 3_600_000.0
+                val reached = e.targetReached || joker || vac
+                val barH: Dp = if (joker || vac) chartH else max(4f, (h / maxH * chartH.value).toFloat()).dp
+                val targetH: Dp = (eTarget / maxH * chartH.value).toFloat().dp
+                val color = if (vac) FtColors.Cyan else if (joker) FtColors.Joker else if (reached) FtColors.Orange else FtColors.Border
+                Column(mod.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (vac) "🌴" else if (joker) "🎟️" else Fmt.hours1(h) + "h", color = FtColors.SubText, fontSize = 11.sp, maxLines = 1)
+                    Box(Modifier.height(chartH).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.fillMaxWidth().height(barH).background(color, RoundedCornerShape(4.dp))
+                                .let { if (!reached) it.border(BorderStroke(1.dp, Color(0xFF475569)), RoundedCornerShape(4.dp)) else it },
+                        )
+                        // Ziellinie
+                        Box(Modifier.align(Alignment.BottomCenter).offset(y = -targetH).fillMaxWidth().height(1.dp).background(Color(0x66FB923C)))
+                    }
+                    val d = vm.engine.dateOf(e.end)
+                    Text("${d.dayOfMonth}.${d.monthValue}.", color = Color(0xFF64748B), fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            if (fill) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    entries.forEach { e -> bar(e, Modifier.weight(1f)) }
+                }
+            } else {
+                val newestFirst = remember(entries) { entries.asReversed() }
+                key(period) {
+                    LazyRow(Modifier.fillMaxWidth(), state = rememberLazyListState(), reverseLayout = true, verticalAlignment = Alignment.Bottom) {
+                        items(newestFirst.size) { i -> bar(newestFirst[i], Modifier.width(40.dp)) }
                     }
                 }
             }
