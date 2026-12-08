@@ -377,10 +377,16 @@ private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
                     }
                 }
             }
+            // Nur jede zweite Woche beschriften, ausgehend von „Heute“ – sonst wird es zu eng. Details per Antippen.
+            val todayIdx = series.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                series.forEach { b ->
+                series.forEachIndexed { i, b ->
                     Text(
-                        if (b.isCurrent) tr(R.string.jokerChartToday) else "${b.weekStart.dayOfMonth}.${b.weekStart.monthValue}.",
+                        when {
+                            b.isCurrent -> tr(R.string.jokerChartToday)
+                            (i - todayIdx) % 2 != 0 -> ""
+                            else -> "${b.weekStart.dayOfMonth}.${b.weekStart.monthValue}."
+                        },
                         color = if (b.isCurrent) FtColors.Orange else Color(0xFF64748B), fontSize = 10.sp, maxLines = 1,
                         softWrap = false, overflow = TextOverflow.Visible,
                         fontWeight = if (b.isCurrent) FontWeight.Bold else FontWeight.Normal,
