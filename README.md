@@ -71,7 +71,7 @@ Then run **Build › Generate APKs** or `./gradlew assembleRelease`. A copy with
 
 ### Continuous integration
 
-GitHub Actions runs the unit tests and a debug build on every push. Pushing a tag like `v4.0.0-beta.1` additionally builds a signed release and attaches it to a GitHub release. This requires the repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`.
+GitHub Actions runs the unit tests and a debug build on every push to `main` and on every pull request. Releases are built and signed locally and uploaded manually to the GitHub release, so the signing key never leaves the developer's machine.
 
 ## Project structure
 
