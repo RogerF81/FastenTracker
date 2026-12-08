@@ -484,7 +484,7 @@
     <string name="legacyImportTitle" formatted="false">"Daten übernommen ✓"</string>
     <string name="legacyImportMsg" formatted="false">"Deine Daten aus FastenTracker 3 wurden automatisch übernommen: %{entries} Einträge, Serie %{streak} Tage."</string>
     <string name="weekdayGoalsTitle" formatted="false">"Ziel je Wochentag"</string>
-    <string name="weekdayGoalsHint" formatted="false">"Eigenes Fastenziel für jeden Tag, z. B. kürzer an Trainingstagen. Maßgeblich ist der Tag, an dem das Fasten beginnt. Joker, Gnadenfrist und Statistik richten sich nach dem jeweiligen Tagesziel."</string>
+    <string name="weekdayGoalsHint" formatted="false">"Eigenes Fastenziel für jeden Tag, z. B. kürzer an Trainingstagen. Maßgeblich ist der Tag, an dem das Fasten beginnt. Joker, Gnadenfrist und Statistik richten sich nach dem jeweiligen Tagesziel. Mindestens 12 Stunden je Tag."</string>
     <string name="weekdayGoalsDefaultHint" formatted="false">"Standardziel – gilt, solange „Ziel je Wochentag“ aus ist."</string>
     <string name="targetChooseDay" formatted="false">"ZIEL FÜR %{day}"</string>
     <string name="circleGoalAvg" formatted="false">"Ø Ziel: %{hours} Std."</string>

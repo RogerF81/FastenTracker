@@ -484,7 +484,7 @@
     <string name="legacyImportTitle" formatted="false">"Data imported ✓"</string>
     <string name="legacyImportMsg" formatted="false">"Your data from FastenTracker 3 was imported automatically: %{entries} entries, streak %{streak} days."</string>
     <string name="weekdayGoalsTitle" formatted="false">"Goal per weekday"</string>
-    <string name="weekdayGoalsHint" formatted="false">"A separate fasting goal for each day, e.g. shorter on training days. The day the fast starts counts. Jokers, grace period and statistics follow that day\'s goal."</string>
+    <string name="weekdayGoalsHint" formatted="false">"A separate fasting goal for each day, e.g. shorter on training days. The day the fast starts counts. Jokers, grace period and statistics follow that day\'s goal. At least 12 hours per day."</string>
     <string name="weekdayGoalsDefaultHint" formatted="false">"Default goal – applies while “Goal per weekday” is off."</string>
     <string name="targetChooseDay" formatted="false">"GOAL FOR %{day}"</string>
     <string name="circleGoalAvg" formatted="false">"Avg goal: %{hours} h"</string>

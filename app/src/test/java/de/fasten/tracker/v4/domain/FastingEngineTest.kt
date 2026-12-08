@@ -270,4 +270,16 @@ class FastingEngineTest {
         val back = de.fasten.tracker.v4.data.BackupCodec.decodeStateString(de.fasten.tracker.v4.data.BackupCodec.encodeStateString(s, zone), zone)
         assertTrue(back.weekdayGoalsEnabled); assertEquals(tue, back.weekdayTargets)
     }
+
+    @Test fun weekdayGoalsHaveTwelveHourMinimum() {
+        // Auch manipulierte oder alte Werte unter 12 h greifen nie
+        val s = AppState(targetHours = 16, weekdayGoalsEnabled = true, weekdayTargets = List(7) { 8 })
+        assertEquals(WEEKDAY_TARGET_MIN, s.targetOn(java.time.DayOfWeek.MONDAY))
+        // Backup mit zu kleinen Werten wird beim Laden angehoben
+        val json = de.fasten.tracker.v4.data.BackupCodec.encodeStateString(s, zone)
+        val back = de.fasten.tracker.v4.data.BackupCodec.decodeStateString(json, zone)
+        assertEquals(List(7) { WEEKDAY_TARGET_MIN }, back.weekdayTargets)
+        // Allgemeines Ziel bleibt davon unberührt
+        assertEquals(10, s.copy(targetHours = 10, weekdayGoalsEnabled = false).targetOn(java.time.DayOfWeek.MONDAY))
+    }
 }

@@ -6,6 +6,8 @@ import de.fasten.tracker.v4.domain.FastEntry
 import de.fasten.tracker.v4.domain.JokerBatch
 import de.fasten.tracker.v4.domain.JokerLogEntry
 import de.fasten.tracker.v4.domain.VacationUse
+import de.fasten.tracker.v4.domain.WEEKDAY_TARGET_MAX
+import de.fasten.tracker.v4.domain.WEEKDAY_TARGET_MIN
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -120,9 +122,9 @@ object BackupCodec {
             countdownEnabled = p.bool("countdownEnabled") ?: true,
             weekdayGoalsEnabled = p.bool("weekdayGoalsEnabled") ?: false,
             weekdayTargets = (p["weekdayTargets"] as? JsonArray)
-                ?.mapNotNull { (it as? JsonPrimitive)?.longOrNull?.toInt()?.coerceIn(1, 23) }
+                ?.mapNotNull { (it as? JsonPrimitive)?.longOrNull?.toInt()?.coerceIn(WEEKDAY_TARGET_MIN, WEEKDAY_TARGET_MAX) }
                 ?.takeIf { it.size == 7 }
-                ?: List(7) { (p.long("targetHours")?.toInt() ?: 16) },
+                ?: List(7) { (p.long("targetHours")?.toInt() ?: 16).coerceIn(WEEKDAY_TARGET_MIN, WEEKDAY_TARGET_MAX) },
             // Wer ein Backup mitbringt, braucht das Onboarding nicht mehr
             onboardingDone = true,
         )
