@@ -49,6 +49,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -335,8 +337,20 @@ private fun BonusDialog(vm: AppViewModel, s: AppState, onDismiss: () -> Unit) {
 private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
     val series = remember(s) { vm.stats.jokerBalanceSeries(s, weeksBack = vm.stats.balanceWeeksBack(s), weeksAhead = 12) }
     var selected by remember(s) { mutableStateOf<Int?>(null) }
-    val maxTotal = maxOf(1, series.maxOf { it.total })
-    val axisMax = maxOf(4, ((maxTotal * 1.4).toInt() + 3) / 4 * 4) // etwas Luft nach oben, wie in 3.x
+    val todayIdx = series.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (todayIdx - 3).coerceAtLeast(0))
+    // y-Achse richtet sich nach dem sichtbaren Ausschnitt, nicht nach der ganzen Historie –
+    // sonst drückt ein großer Altbestand (z. B. Import aus 3.x) alle aktuellen Säulen platt.
+    val visibleMax by remember(series) {
+        derivedStateOf {
+            val vis = listState.layoutInfo.visibleItemsInfo
+            val range = if (vis.isEmpty()) (todayIdx - 3).coerceAtLeast(0)..(todayIdx + 6).coerceAtMost(series.lastIndex)
+                else vis.first().index..vis.last().index
+            maxOf(1, range.maxOf { series[it].total })
+        }
+    }
+    val axisMax = maxOf(4, ((visibleMax * 1.15).toInt() + 3) / 4 * 4) // etwas Luft nach oben, auf Vielfache von 4 gerundet
+    val axisScale by animateFloatAsState(axisMax.toFloat(), label = "jokerAxis")
     val chartH = 160.dp
     Text(tr(R.string.jokerChartTitle), color = FtColors.SubText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
     selected?.let { i ->
@@ -362,8 +376,6 @@ private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
         }
         // Feste Spaltenbreite wie in der Fastenstatistik: jede Woche beschriftet, seitlich scrollbar.
         // Start so, dass „Heute“ mit drei Wochen Vorlauf links sichtbar ist und die Prognose rechts folgt.
-        val todayIdx = series.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
-        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (todayIdx - 3).coerceAtLeast(0))
         LazyRow(Modifier.weight(1f), state = listState, verticalAlignment = Alignment.Bottom) {
             items(series.size) { i ->
                 val b = series[i]
@@ -375,8 +387,8 @@ private fun JokerBalanceChart(vm: AppViewModel, s: AppState) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(Modifier.fillMaxWidth().height(chartH), verticalArrangement = Arrangement.Bottom) {
-                        val jH = (b.earned.toFloat() / axisMax * chartH.value).dp
-                        val iH = (b.imported.toFloat() / axisMax * chartH.value).dp
+                        val jH = (b.earned.toFloat() / axisScale * chartH.value).coerceAtMost(chartH.value).dp
+                        val iH = (b.imported.toFloat() / axisScale * chartH.value).coerceAtMost(chartH.value).dp
                         val shapeTop = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
                         if (b.earned > 0) Box(Modifier.fillMaxWidth().height(jH).background(joker, if (b.imported > 0) shapeTop else RoundedCornerShape(4.dp)))
                         if (b.imported > 0) Box(Modifier.fillMaxWidth().height(iH).background(cyan, if (b.earned > 0) RoundedCornerShape(0.dp) else shapeTop))
