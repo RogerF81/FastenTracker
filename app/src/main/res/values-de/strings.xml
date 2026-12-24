@@ -524,4 +524,10 @@
     <string name="onboardNext" formatted="false">"Weiter"</string>
     <string name="infoPhasesHead" formatted="false">"Hinweis zu den Fastenphasen"</string>
     <string name="infoPhasesBody" formatted="false">"Die Phasen im Kreis (z. B. Ketose, Autophagie) sind grobe Richtwerte – wann der Körper umschaltet, ist individuell sehr verschieden. FastenTracker ersetzt keine medizinische Beratung; bei Vorerkrankungen bitte ärztlich abklären."</string>
+    <string name="settingsVacationBtnEdit" formatted="false">"Bearbeiten"</string>
+    <string name="vacationEditTitle" formatted="false">"Urlaub bearbeiten"</string>
+    <string name="vacationEditSave" formatted="false">"Speichern"</string>
+    <string name="vacationChangedTitle" formatted="false">"Urlaub geändert ✓"</string>
+    <string name="vacationChangedMsg" formatted="false">"Neuer Zeitraum: %{start} – %{end}"</string>
+    <string name="alertVacationEndInPast" formatted="false">"Das Ende muss in der Zukunft liegen. Zum sofortigen Beenden nutze „Abbrechen“."</string>
 </resources>

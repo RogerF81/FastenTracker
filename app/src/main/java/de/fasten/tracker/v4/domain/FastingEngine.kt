@@ -485,6 +485,8 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     fun isVacationActive(s: AppState, ref: Instant = now()): Boolean =
         s.vacationMode && s.vacationStart != null && !dateOf(ref).isBefore(dateOf(s.vacationStart))
 
+    fun isVacationStarted(s: AppState): Boolean = s.vacationMode && s.vacationStart != null && !now().isBefore(s.vacationStart)
+
     fun isInVacationWindow(s: AppState, t: Instant): Boolean {
         if (!s.vacationMode || s.vacationStart == null) return false
         if (dateOf(t).isBefore(dateOf(s.vacationStart))) return false
@@ -501,6 +503,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         data object TooShort : VacationResult
         data object TooLong : VacationResult
         data object YearLimit : VacationResult
+        data object EndInPast : VacationResult
         data class DaysLeft(val days: Int) : VacationResult
     }
 
@@ -519,6 +522,19 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         if (used + days > MAX_VACATION_DAYS) return VacationResult.DaysLeft(MAX_VACATION_DAYS - used)
         val ns = s.copy(vacationMode = true, vacationStart = start, vacationEnd = end, vacationsUsed = s.vacationsUsed + VacationUse(start, days))
         return VacationResult.Ok(ns, !dateOf(start).isAfter(today()))
+    }
+
+    /**
+     * Ändert den geplanten oder laufenden Urlaub, ohne ihn abzubrechen. Der alte Eintrag wird ersetzt,
+     * Tage und Kontingent werden also nicht doppelt belastet. Läuft der Urlaub schon, bleibt der Start fest.
+     */
+    fun editVacation(s: AppState, start: Instant, end: Instant): VacationResult {
+        val oldStart = s.vacationStart
+        if (!s.vacationMode || oldStart == null) return planVacation(s, start, end)
+        val running = isVacationStarted(s)
+        if (running && !end.isAfter(now())) return VacationResult.EndInPast
+        val without = s.copy(vacationsUsed = s.vacationsUsed.filter { it.start != oldStart })
+        return planVacation(without, if (running) oldStart else start, end)
     }
 
     sealed interface VacationEnd { data object Canceled : VacationEnd; data object SameDay : VacationEnd; data class Ended(val days: Int) : VacationEnd }

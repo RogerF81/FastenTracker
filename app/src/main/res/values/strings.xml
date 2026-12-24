@@ -524,4 +524,10 @@
     <string name="onboardNext" formatted="false">"Next"</string>
     <string name="infoPhasesHead" formatted="false">"About the fasting phases"</string>
     <string name="infoPhasesBody" formatted="false">"The phases in the circle (e.g. ketosis, autophagy) are rough guides – when the body switches varies a lot between people. FastenTracker is not medical advice; if you have health conditions, please consult a doctor."</string>
+    <string name="settingsVacationBtnEdit" formatted="false">"Edit"</string>
+    <string name="vacationEditTitle" formatted="false">"Edit vacation"</string>
+    <string name="vacationEditSave" formatted="false">"Save"</string>
+    <string name="vacationChangedTitle" formatted="false">"Vacation updated ✓"</string>
+    <string name="vacationChangedMsg" formatted="false">"New period: %{start} – %{end}"</string>
+    <string name="alertVacationEndInPast" formatted="false">"The end must be in the future. To end it now, use “Cancel”."</string>
 </resources>
