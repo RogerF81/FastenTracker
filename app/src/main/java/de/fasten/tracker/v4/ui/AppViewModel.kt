@@ -417,7 +417,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (res) {
             FastingEngine.VacationEnd.Canceled -> alert(s(R.string.alertCanceledTitle), s(R.string.alertCanceledMsg))
             FastingEngine.VacationEnd.SameDay -> alert(s(R.string.alertAbortTitle), s(R.string.alertAbortMsg))
-            is FastingEngine.VacationEnd.Ended -> alert(s(R.string.alertWelcomeBackTitle), s(R.string.alertWelcomeBackMsg, "days" to res.days))
+            is FastingEngine.VacationEnd.Ended -> alert(
+                s(R.string.alertWelcomeBackTitle),
+                s(if (res.days < FastingEngine.MIN_VACATION_DAYS) R.string.alertWelcomeBackShortMsg else R.string.alertWelcomeBackMsg, "days" to res.days),
+            )
         }
     }
 

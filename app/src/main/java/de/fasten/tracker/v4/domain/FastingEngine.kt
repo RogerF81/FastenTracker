@@ -504,13 +504,16 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         data class DaysLeft(val days: Int) : VacationResult
     }
 
-    fun canPlanVacation(s: AppState): Boolean = vacationsThisYear(s).size < MAX_VACATIONS_PER_YEAR
+    /** Urlaube, die aufs Jahreskontingent zählen: vorzeitig beendete unter 3 Tagen nicht (ihre Tage zählen trotzdem). */
+    fun countedVacationsThisYear(s: AppState): List<VacationUse> = vacationsThisYear(s).filter { it.days >= MIN_VACATION_DAYS }
+
+    fun canPlanVacation(s: AppState): Boolean = countedVacationsThisYear(s).size < MAX_VACATIONS_PER_YEAR
 
     fun planVacation(s: AppState, start: Instant, end: Instant): VacationResult {
         if (!end.isAfter(start)) return VacationResult.EndBeforeStart
         if (!canPlanVacation(s)) return VacationResult.YearLimit
         val days = ceil(Duration.between(start, end).toMillis() / 86_400_000.0).toInt()
-        if (days < 3) return VacationResult.TooShort
+        if (days < MIN_VACATION_DAYS) return VacationResult.TooShort
         if (days > 21) return VacationResult.TooLong
         val used = vacationDaysThisYear(s)
         if (used + days > MAX_VACATION_DAYS) return VacationResult.DaysLeft(MAX_VACATION_DAYS - used)
@@ -557,6 +560,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         const val FULL_TOLERANCE_MIN = 10
         const val GRACE_WINDOW_MIN = 60
         const val MAX_VACATIONS_PER_YEAR = 5
+        const val MIN_VACATION_DAYS = 3
         const val MAX_VACATION_DAYS = 42
         private val counter = AtomicLong(0)
         fun newId(): String = "${System.currentTimeMillis().toString(36)}-${counter.getAndIncrement().toString(36)}"

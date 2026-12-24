@@ -154,7 +154,7 @@ fun SettingsScreen(
             }
             Text(
                 tr(R.string.settingsVacationLimit, "year" to engine.today().year, "used" to engine.vacationDaysThisYear(s)) +
-                    " · ${engine.vacationsThisYear(s).size}/${FastingEngine.MAX_VACATIONS_PER_YEAR}",
+                    " · ${engine.countedVacationsThisYear(s).size}/${FastingEngine.MAX_VACATIONS_PER_YEAR}",
                 color = FtColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp),
             )
             Spacer(Modifier.height(8.dp))

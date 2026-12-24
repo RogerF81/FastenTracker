@@ -125,6 +125,24 @@ class FastingEngineTest {
         assertTrue(e.planVacation(full, at(2026, 6, 11, 0), at(2026, 6, 15, 0)) is FastingEngine.VacationResult.DaysLeft)
     }
 
+    @Test fun shortAbortedVacationDoesNotUseSlot() {
+        val (c, e) = newEngine(at(2026, 6, 10, 8))
+        val four = List(4) { VacationUse(at(2026, 1 + it, 5, 0), 5) }
+        fun abortAfter(hours: Long): AppState {
+            c.instant = at(2026, 6, 10, 8)
+            val planned = e.planVacation(AppState(vacationsUsed = four), c.instant, at(2026, 6, 17, 20)) as FastingEngine.VacationResult.Ok
+            c.instant = c.instant.plus(Duration.ofHours(hours))
+            return e.endVacation(planned.state).first
+        }
+        val short = abortAfter(48)
+        assertEquals(4, e.countedVacationsThisYear(short).size)
+        assertEquals(22, e.vacationDaysThisYear(short))
+        assertTrue(e.canPlanVacation(short))
+        val long = abortAfter(49)
+        assertEquals(5, e.countedVacationsThisYear(long).size)
+        assertFalse(e.canPlanVacation(long))
+    }
+
     @Test fun jokerTodayKeepsStreak() {
         val (c, e) = newEngine(at(2026, 6, 10, 9))
         var s = AppState(streak = 10, lastSuccessDate = LocalDate.of(2026, 6, 9), importedJokers = 5, importedJokersDate = at(2026, 6, 1, 9))
