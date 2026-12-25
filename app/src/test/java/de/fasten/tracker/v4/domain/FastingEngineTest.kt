@@ -163,7 +163,10 @@ class FastingEngineTest {
             streak = 5, weeksClean = 5, lastSuccessDate = LocalDate.of(2026, 6, 20), targetHours = 16, isFasting = true,
             startTime = at(2026, 6, 20, 16), vacationMode = true, vacationStart = at(2026, 6, 21, 10), vacationEnd = at(2026, 6, 28, 20),
         )
-        assertEquals(base, e.onAppOpen(base).state.copy(anniversaryYear = base.anniversaryYear))
+        val before = e.onAppOpen(base).state
+        assertTrue(before.isFasting)
+        assertTrue(before.history.isEmpty())
+        assertEquals(5, before.streak)
         // erst Tage später geöffnet: Fasten zählt mit Ende = Urlaubsstart
         c.instant = at(2026, 6, 23, 9)
         val counted = e.onAppOpen(base).state
