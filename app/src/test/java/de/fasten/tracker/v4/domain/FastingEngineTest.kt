@@ -157,6 +157,28 @@ class FastingEngineTest {
         assertTrue(e.editVacation(s, at(2026, 6, 10, 8), at(2026, 6, 13, 7)) is FastingEngine.VacationResult.EndInPast)
     }
 
+    @Test fun fastRunsUntilVacationStartTime() {
+        val (c, e) = newEngine(at(2026, 6, 21, 7))
+        val base = AppState(
+            streak = 5, weeksClean = 5, lastSuccessDate = LocalDate.of(2026, 6, 20), targetHours = 16, isFasting = true,
+            startTime = at(2026, 6, 20, 16), vacationMode = true, vacationStart = at(2026, 6, 21, 10), vacationEnd = at(2026, 6, 28, 20),
+        )
+        assertEquals(base, e.onAppOpen(base).state.copy(anniversaryYear = base.anniversaryYear))
+        // erst Tage später geöffnet: Fasten zählt mit Ende = Urlaubsstart
+        c.instant = at(2026, 6, 23, 9)
+        val counted = e.onAppOpen(base).state
+        assertFalse(counted.isFasting)
+        assertEquals(at(2026, 6, 21, 10), counted.history.single { it.type == EntryType.FAST }.end)
+        assertEquals(6, counted.weeksClean)
+        assertEquals(8, counted.streak)
+        assertTrue(counted.vacationMode)
+        // Ziel nicht erreicht: verworfen, ohne Eintrag und Joker
+        val dropped = e.vacationTakeover(base.copy(startTime = at(2026, 6, 20, 22)))
+        assertFalse(dropped.state.isFasting)
+        assertTrue(dropped.state.history.isEmpty())
+        assertEquals(listOf<EngineEvent>(EngineEvent.FastClosedByVacation(false)), dropped.events)
+    }
+
     @Test fun jokerTodayKeepsStreak() {
         val (c, e) = newEngine(at(2026, 6, 10, 9))
         var s = AppState(streak = 10, lastSuccessDate = LocalDate.of(2026, 6, 9), importedJokers = 5, importedJokersDate = at(2026, 6, 1, 9))

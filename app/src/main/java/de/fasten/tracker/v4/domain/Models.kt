@@ -104,6 +104,7 @@ sealed interface EngineEvent {
     data class JokersExpired(val count: Int, val total: Int) : EngineEvent
     data class JokerUsed(val streak: Int) : EngineEvent
     data object VacationEnded : EngineEvent
+    data class FastClosedByVacation(val counted: Boolean) : EngineEvent
 }
 
 sealed interface BonusReason {

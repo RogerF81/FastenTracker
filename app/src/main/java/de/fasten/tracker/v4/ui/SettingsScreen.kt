@@ -249,7 +249,7 @@ fun SettingsScreen(
         vm,
         currentStart = s.vacationStart.takeIf { s.vacationMode },
         currentEnd = s.vacationEnd.takeIf { s.vacationMode },
-        running = engine.isVacationStarted(s),
+        running = engine.isVacationActive(s),
     ) { showVacation = false }
     if (showCorrection) StreakCorrectionDialog(vm) { showCorrection = false }
     if (showJokerInfo) JokerInfoDialog(vm, s) { showJokerInfo = false }
