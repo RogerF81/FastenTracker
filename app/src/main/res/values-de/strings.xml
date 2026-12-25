@@ -256,6 +256,7 @@
     <string name="alertWelcomeBackTitle" formatted="false">"Willkommen zurück"</string>
     <string name="alertWelcomeBackMsg" formatted="false">"Du warst %{days} Tage im Urlaub."</string>
     <string name="alertLimitTitle" formatted="false">"Limit"</string>
+    <string name="alertWelcomeBackShortMsg" formatted="false">"Du warst weniger als 3 Tage im Urlaub. Er zählt nicht zu deinen 5 Urlauben; die Urlaubstage (%{days}) werden aber verbraucht."</string>
     <string name="alertVacationEndAfterStart" formatted="false">"Ende muss nach Start sein."</string>
     <string name="alertVacationMaxSingle" formatted="false">"Ein einzelner Urlaub darf maximal 3 Wochen (21 Tage) dauern."</string>
     <string name="alertVacationMinSingle" formatted="false">"Ein Urlaub muss mindestens 3 Tage dauern. Für kürzere Pausen nutze einen Joker."</string>
@@ -310,7 +311,7 @@
     <string name="jokerInfoBonusHead" formatted="false">"Bonus-Joker für besondere Leistungen"</string>
     <string name="jokerInfoBonusBody" formatted="false">"  🔥 90 Fastentage am Stück: +2\n  ⏱️ Überstunden-Woche – eine Kalenderwoche mit mindestens 6 Fasten und im Schnitt ≥1 Std. länger als dein Ziel: +3\n  ✨ 7 Tage am Stück ohne Joker – 7 erfolgreiche Fastentage hintereinander, ohne Joker und ohne Gnadenfrist (unabhängig von der Kalenderwoche, Urlaub pausiert): +1\n  🏅 Neuer persönlicher Rekord (längste Einheit): +1\n  🎉 App-Jahrestag: +10"</string>
     <string name="jokerInfoVacationHead" formatted="false">"Urlaubsmodus"</string>
-    <string name="jokerInfoVacationBody" formatted="false">"Du kannst bis zu 5× pro Jahr und insgesamt maximal 6 Wochen (42 Tage) Urlaub planen. Ein Urlaub dauert mindestens 3 Tage und höchstens 3 Wochen am Stück (siehe Einstellungen). Im Urlaub bleibt dein Streak erhalten und wächst weiter, während du nicht fasten und die App nicht öffnen musst. Urlaubswochen zählen jedoch nicht als Fastenwochen."</string>
+    <string name="jokerInfoVacationBody" formatted="false">"Du kannst bis zu 5× pro Jahr und insgesamt maximal 6 Wochen (42 Tage) Urlaub planen. Ein Urlaub dauert mindestens 3 Tage und höchstens 3 Wochen am Stück (siehe Einstellungen). Brichst du ihn ab, bevor 3 Tage erreicht sind, zählt er nicht zu den 5 Urlauben; die genutzten Tage zählen trotzdem. Im Urlaub bleibt dein Streak erhalten und wächst weiter, während du nicht fasten und die App nicht öffnen musst. Urlaubswochen zählen jedoch nicht als Fastenwochen."</string>
     <string name="jokerInfoExpiryHead" formatted="false">"Verfall verdienter Joker"</string>
     <string name="jokerInfoExpiryBody" formatted="false">"Verdiente Joker haben ein Verfallsdatum – je länger deine Serie ist, desto länger bleiben sie gültig:\n  · Streak unter 60 Tage: kein Verfall\n  · 60–119 Tage: 30 Tage\n  · 120–183 Tage: 90 Tage\n  · 184–364 Tage: 180 Tage\n  · Ab 365 Tagen: 274 Tage (¾ Jahr)"</string>
     <string name="jokerInfoImportHead" formatted="false">"Verfall importierter Joker"</string>
@@ -523,4 +524,10 @@
     <string name="onboardNext" formatted="false">"Weiter"</string>
     <string name="infoPhasesHead" formatted="false">"Hinweis zu den Fastenphasen"</string>
     <string name="infoPhasesBody" formatted="false">"Die Phasen im Kreis (z. B. Ketose, Autophagie) sind grobe Richtwerte – wann der Körper umschaltet, ist individuell sehr verschieden. FastenTracker ersetzt keine medizinische Beratung; bei Vorerkrankungen bitte ärztlich abklären."</string>
+    <string name="settingsVacationBtnEdit" formatted="false">"Bearbeiten"</string>
+    <string name="vacationEditTitle" formatted="false">"Urlaub bearbeiten"</string>
+    <string name="vacationEditSave" formatted="false">"Speichern"</string>
+    <string name="vacationChangedTitle" formatted="false">"Urlaub geändert ✓"</string>
+    <string name="vacationChangedMsg" formatted="false">"Neuer Zeitraum: %{start} – %{end}"</string>
+    <string name="alertVacationEndInPast" formatted="false">"Das Ende muss in der Zukunft liegen. Zum sofortigen Beenden nutze „Abbrechen“."</string>
 </resources>

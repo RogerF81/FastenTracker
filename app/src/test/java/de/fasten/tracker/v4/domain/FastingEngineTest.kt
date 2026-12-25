@@ -125,6 +125,38 @@ class FastingEngineTest {
         assertTrue(e.planVacation(full, at(2026, 6, 11, 0), at(2026, 6, 15, 0)) is FastingEngine.VacationResult.DaysLeft)
     }
 
+    @Test fun shortAbortedVacationDoesNotUseSlot() {
+        val (c, e) = newEngine(at(2026, 6, 10, 8))
+        val four = List(4) { VacationUse(at(2026, 1 + it, 5, 0), 5) }
+        fun abortAfter(hours: Long): AppState {
+            c.instant = at(2026, 6, 10, 8)
+            val planned = e.planVacation(AppState(vacationsUsed = four), c.instant, at(2026, 6, 17, 20)) as FastingEngine.VacationResult.Ok
+            c.instant = c.instant.plus(Duration.ofHours(hours))
+            return e.endVacation(planned.state).first
+        }
+        val short = abortAfter(48)
+        assertEquals(4, e.countedVacationsThisYear(short).size)
+        assertEquals(22, e.vacationDaysThisYear(short))
+        assertTrue(e.canPlanVacation(short))
+        val long = abortAfter(49)
+        assertEquals(5, e.countedVacationsThisYear(long).size)
+        assertFalse(e.canPlanVacation(long))
+    }
+
+    @Test fun editVacationReplacesEntry() {
+        val (c, e) = newEngine(at(2026, 6, 10, 8))
+        val others = List(4) { VacationUse(at(2026, 1 + it, 5, 0), 8) }
+        val s = (e.planVacation(AppState(vacationsUsed = others), c.instant, at(2026, 6, 17, 8)) as FastingEngine.VacationResult.Ok).state
+        c.instant = at(2026, 6, 13, 8)
+        // 5. Platz und Tage sind belegt, die Änderung darf trotzdem nicht am Limit scheitern
+        val edited = (e.editVacation(s, at(2026, 6, 12, 8), at(2026, 6, 20, 8)) as FastingEngine.VacationResult.Ok).state
+        assertEquals(at(2026, 6, 10, 8), edited.vacationStart) // laufender Urlaub: Start bleibt
+        assertEquals(5, edited.vacationsUsed.size)
+        assertEquals(42, e.vacationDaysThisYear(edited))
+        assertTrue(e.editVacation(s, at(2026, 6, 10, 8), at(2026, 6, 21, 8)) is FastingEngine.VacationResult.DaysLeft)
+        assertTrue(e.editVacation(s, at(2026, 6, 10, 8), at(2026, 6, 13, 7)) is FastingEngine.VacationResult.EndInPast)
+    }
+
     @Test fun jokerTodayKeepsStreak() {
         val (c, e) = newEngine(at(2026, 6, 10, 9))
         var s = AppState(streak = 10, lastSuccessDate = LocalDate.of(2026, 6, 9), importedJokers = 5, importedJokersDate = at(2026, 6, 1, 9))

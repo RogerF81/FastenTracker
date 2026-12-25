@@ -256,6 +256,7 @@
     <string name="alertWelcomeBackTitle" formatted="false">"Welcome back"</string>
     <string name="alertWelcomeBackMsg" formatted="false">"You were on vacation for %{days} days."</string>
     <string name="alertLimitTitle" formatted="false">"Limit"</string>
+    <string name="alertWelcomeBackShortMsg" formatted="false">"You were on vacation for less than 3 days. It doesn\'t count towards your 5 vacations, but the days used (%{days}) still do."</string>
     <string name="alertVacationEndAfterStart" formatted="false">"End must be after start."</string>
     <string name="alertVacationMaxSingle" formatted="false">"A single vacation may last at most 3 weeks (21 days)."</string>
     <string name="alertVacationMinSingle" formatted="false">"A vacation must last at least 3 days. Use a Joker for shorter breaks."</string>
@@ -310,7 +311,7 @@
     <string name="jokerInfoBonusHead" formatted="false">"Bonus jokers for special achievements"</string>
     <string name="jokerInfoBonusBody" formatted="false">"  🔥 90 fasting days straight: +2\n  ⏱️ Overtime week – a calendar week with at least 6 fasts and on average ≥1 hr longer than your target: +3\n  ✨ 7 days in a row without a joker – 7 successful fasting days back to back, no joker and no grace period (independent of the calendar week, vacation pauses): +1\n  🏅 New personal record (longest session): +1\n  🎉 App anniversary: +10"</string>
     <string name="jokerInfoVacationHead" formatted="false">"Vacation mode"</string>
-    <string name="jokerInfoVacationBody" formatted="false">"You can plan up to 5 vacations per year, 6 weeks (42 days) in total. Each vacation lasts at least 3 days and at most 3 weeks in a row (see settings). During vacation your streak is preserved and keeps growing while you don\'t fast and don\'t need to open the app. Vacation weeks do not count as fasting weeks, though."</string>
+    <string name="jokerInfoVacationBody" formatted="false">"You can plan up to 5 vacations per year, 6 weeks (42 days) in total. Each vacation lasts at least 3 days and at most 3 weeks in a row (see settings). If you cancel before reaching 3 days, it doesn\'t count towards the 5 vacations; the days used still count. During vacation your streak is preserved and keeps growing while you don\'t fast and don\'t need to open the app. Vacation weeks do not count as fasting weeks, though."</string>
     <string name="jokerInfoExpiryHead" formatted="false">"Expiry of earned jokers"</string>
     <string name="jokerInfoExpiryBody" formatted="false">"Earned jokers have an expiry date – the longer your streak, the longer they stay valid:\n  · Streak under 60 days: no expiry\n  · 60–119 days: 30 days\n  · 120–183 days: 90 days\n  · 184–364 days: 180 days\n  · From 365 days: 274 days (¾ year)"</string>
     <string name="jokerInfoImportHead" formatted="false">"Expiry of imported jokers"</string>
@@ -523,4 +524,10 @@
     <string name="onboardNext" formatted="false">"Next"</string>
     <string name="infoPhasesHead" formatted="false">"About the fasting phases"</string>
     <string name="infoPhasesBody" formatted="false">"The phases in the circle (e.g. ketosis, autophagy) are rough guides – when the body switches varies a lot between people. FastenTracker is not medical advice; if you have health conditions, please consult a doctor."</string>
+    <string name="settingsVacationBtnEdit" formatted="false">"Edit"</string>
+    <string name="vacationEditTitle" formatted="false">"Edit vacation"</string>
+    <string name="vacationEditSave" formatted="false">"Save"</string>
+    <string name="vacationChangedTitle" formatted="false">"Vacation updated ✓"</string>
+    <string name="vacationChangedMsg" formatted="false">"New period: %{start} – %{end}"</string>
+    <string name="alertVacationEndInPast" formatted="false">"The end must be in the future. To end it now, use “Cancel”."</string>
 </resources>

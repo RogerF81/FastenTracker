@@ -44,6 +44,7 @@ import de.fasten.tracker.v4.R
 import de.fasten.tracker.v4.domain.AppState
 import de.fasten.tracker.v4.domain.FastingEngine
 import de.fasten.tracker.v4.ui.theme.FtColors
+import java.time.Instant
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -154,12 +155,15 @@ fun SettingsScreen(
             }
             Text(
                 tr(R.string.settingsVacationLimit, "year" to engine.today().year, "used" to engine.vacationDaysThisYear(s)) +
-                    " · ${engine.vacationsThisYear(s).size}/${FastingEngine.MAX_VACATIONS_PER_YEAR}",
+                    " · ${engine.countedVacationsThisYear(s).size}/${FastingEngine.MAX_VACATIONS_PER_YEAR}",
                 color = FtColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp),
             )
             Spacer(Modifier.height(8.dp))
             if (s.vacationMode) {
-                OutlinedButton(onClick = vm::endVacationPressed, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr(R.string.settingsVacationBtnCancel)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = { showVacation = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(tr(R.string.settingsVacationBtnEdit)) }
+                    OutlinedButton(onClick = vm::endVacationPressed, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(tr(R.string.settingsVacationBtnCancel)) }
+                }
             } else {
                 FilledTonalButton(onClick = { showVacation = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(tr(R.string.settingsVacationBtnPlan)) }
             }
@@ -241,7 +245,12 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
     }
 
-    if (showVacation) VacationDialog(vm) { showVacation = false }
+    if (showVacation) VacationDialog(
+        vm,
+        currentStart = s.vacationStart.takeIf { s.vacationMode },
+        currentEnd = s.vacationEnd.takeIf { s.vacationMode },
+        running = engine.isVacationStarted(s),
+    ) { showVacation = false }
     if (showCorrection) StreakCorrectionDialog(vm) { showCorrection = false }
     if (showJokerInfo) JokerInfoDialog(vm, s) { showJokerInfo = false }
 }
@@ -272,23 +281,24 @@ private fun MigrationForm(vm: AppViewModel, s: AppState) {
 }
 
 @Composable
-private fun VacationDialog(vm: AppViewModel, onClose: () -> Unit) {
+private fun VacationDialog(vm: AppViewModel, currentStart: Instant?, currentEnd: Instant?, running: Boolean, onClose: () -> Unit) {
     val today = LocalDate.now(Fmt.zone)
-    var start by remember { mutableStateOf(today.atTime(LocalTime.of(8, 0)).atZone(Fmt.zone).toInstant()) }
-    var end by remember { mutableStateOf(today.plusDays(7).atTime(LocalTime.of(20, 0)).atZone(Fmt.zone).toInstant()) }
+    var start by remember { mutableStateOf(currentStart ?: today.atTime(LocalTime.of(8, 0)).atZone(Fmt.zone).toInstant()) }
+    var end by remember { mutableStateOf(currentEnd ?: today.plusDays(7).atTime(LocalTime.of(20, 0)).atZone(Fmt.zone).toInstant()) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(tr(R.string.vacationModalTitle)) },
+        title = { Text(tr(if (currentStart == null) R.string.vacationModalTitle else R.string.vacationEditTitle)) },
         text = {
             Column {
                 Text(tr(R.string.vacationModalSub), color = FtColors.SubText, fontSize = 13.sp)
-                DateTimeField(tr(R.string.startTimeLabel), start, { start = it })
+                if (running) Text("${tr(R.string.startTimeLabel)}: ${Fmt.date(start)} ${Fmt.time(start)}", color = FtColors.SubText, modifier = Modifier.padding(top = 8.dp))
+                else DateTimeField(tr(R.string.startTimeLabel), start, { start = it })
                 DateTimeField(tr(R.string.endTimeLabel), end, { end = it }, showNow = false)
                 val days = Duration.between(start, end).toHours() / 24.0
                 if (days > 0) Text("≈ ${Math.ceil(days).toInt()} ${tr(R.string.dayPlural)}", color = FtColors.Cyan, modifier = Modifier.padding(top = 8.dp))
             }
         },
-        confirmButton = { TextButton(onClick = { if (vm.planVacation(start, end)) onClose() }) { Text(tr(R.string.vacationModalStart)) } },
+        confirmButton = { TextButton(onClick = { if (vm.planVacation(start, end)) onClose() }) { Text(tr(if (currentStart == null) R.string.vacationModalStart else R.string.vacationEditSave)) } },
         dismissButton = { TextButton(onClick = onClose) { Text(tr(R.string.btnCancel)) } },
     )
 }

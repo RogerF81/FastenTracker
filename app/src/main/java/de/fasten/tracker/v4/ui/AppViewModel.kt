@@ -392,15 +392,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun planVacation(start: Instant, end: Instant): Boolean {
-        val msg = when (val r = engine.planVacation(_state.value, start, end)) {
+        val editing = _state.value.vacationMode
+        val result = if (editing) engine.editVacation(_state.value, start, end) else engine.planVacation(_state.value, start, end)
+        val msg = when (val r = result) {
             is FastingEngine.VacationResult.Ok -> {
                 var ns = r.state
                 if (r.startsNow) ns = ns.copy(isFasting = false, startTime = null, isEating = false, eatingStartTime = null)
                 commit(ns)
-                if (r.startsNow) alert(s(R.string.vacationStartedTitle), s(R.string.vacationProtectedUntil, "date" to Fmt.date(end)))
+                val from = ns.vacationStart ?: start
+                if (editing) alert(s(R.string.vacationChangedTitle), s(R.string.vacationChangedMsg, "start" to Fmt.date(from), "end" to Fmt.date(end)))
+                else if (r.startsNow) alert(s(R.string.vacationStartedTitle), s(R.string.vacationProtectedUntil, "date" to Fmt.date(end)))
                 else alert(s(R.string.vacationPlannedTitle), s(R.string.vacationPlannedFromTo, "start" to Fmt.date(start), "end" to Fmt.date(end)))
                 return true
             }
+            FastingEngine.VacationResult.EndInPast -> s(R.string.alertVacationEndInPast)
             FastingEngine.VacationResult.EndBeforeStart -> s(R.string.alertVacationEndAfterStart)
             FastingEngine.VacationResult.TooShort -> s(R.string.alertVacationMinSingle)
             FastingEngine.VacationResult.TooLong -> s(R.string.alertVacationMaxSingle)
@@ -417,7 +422,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (res) {
             FastingEngine.VacationEnd.Canceled -> alert(s(R.string.alertCanceledTitle), s(R.string.alertCanceledMsg))
             FastingEngine.VacationEnd.SameDay -> alert(s(R.string.alertAbortTitle), s(R.string.alertAbortMsg))
-            is FastingEngine.VacationEnd.Ended -> alert(s(R.string.alertWelcomeBackTitle), s(R.string.alertWelcomeBackMsg, "days" to res.days))
+            is FastingEngine.VacationEnd.Ended -> alert(
+                s(R.string.alertWelcomeBackTitle),
+                s(if (res.days < FastingEngine.MIN_VACATION_DAYS) R.string.alertWelcomeBackShortMsg else R.string.alertWelcomeBackMsg, "days" to res.days),
+            )
         }
     }
 
