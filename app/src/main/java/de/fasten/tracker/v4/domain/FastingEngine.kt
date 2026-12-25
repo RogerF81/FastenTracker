@@ -398,7 +398,9 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     /** Alles, was die RN-Version in loadData/Effekten beim Öffnen erledigt hat. */
     fun onAppOpen(s0: AppState): EngineResult {
         val events = mutableListOf<EngineEvent>()
-        var s = vacationSync(s0)
+        val takeover = vacationTakeover(s0)
+        events += takeover.events
+        var s = vacationSync(takeover.state)
 
         // Streak-Bruch erkennen (ohne laufenden/überbrückenden Urlaub)
         val today = today()
@@ -456,9 +458,35 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         return applyCleanRun(s, events)
     }
 
+    /**
+     * Schließt Timer ab, die beim Urlaubsbeginn noch liefen. War das Ziel bis zur Startzeit erreicht,
+     * zählt das Fasten mit Ende = Startzeit. Sonst wird es verworfen (ohne Joker und Gnadenfrist).
+     */
+    fun vacationTakeover(s: AppState): EngineResult {
+        val vStart = s.vacationStart
+        if (vStart == null || !isVacationActive(s)) return EngineResult(s)
+        var state = s
+        val events = mutableListOf<EngineEvent>()
+        val start = s.startTime
+        if (s.isFasting && start != null && start.isBefore(vStart)) {
+            val reached = classify(Duration.between(start, vStart).toMillis(), targetFor(s, start)).reached
+            if (reached) {
+                // ohne Urlaub rechnen, damit er keine Lücke vor diesem Fasten überbrückt
+                val r = addEntry(s.copy(vacationMode = false, vacationEnd = null, isFasting = false, startTime = null), start, vStart, null)
+                state = r.state.copy(vacationMode = true, vacationEnd = s.vacationEnd)
+                events += r.events
+            }
+            state = state.copy(isFasting = false, startTime = null)
+            events += EngineEvent.FastClosedByVacation(reached)
+        }
+        val eating = s.eatingStartTime
+        if (eating == null || eating.isBefore(vStart) || events.isNotEmpty()) state = state.copy(isEating = false, eatingStartTime = null)
+        return EngineResult(state, events)
+    }
+
     /** Urlaubstage seit dem letzten Erfolg als Urlaubs-Einträge nachtragen (Streak wächst weiter). */
     fun vacationSync(s: AppState): AppState {
-        if (!s.vacationMode || s.vacationStart == null) return s
+        if (s.vacationStart == null || !isVacationActive(s)) return s
         val lsd = s.lastSuccessDate ?: return s
         val vStart = dateOf(s.vacationStart)
         val vEnd = s.vacationEnd?.let { dateOf(it) } ?: LocalDate.of(2099, 1, 1)
@@ -483,13 +511,11 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     // ---------------------------------------------------------------- Urlaub
 
     fun isVacationActive(s: AppState, ref: Instant = now()): Boolean =
-        s.vacationMode && s.vacationStart != null && !dateOf(ref).isBefore(dateOf(s.vacationStart))
-
-    fun isVacationStarted(s: AppState): Boolean = s.vacationMode && s.vacationStart != null && !now().isBefore(s.vacationStart)
+        s.vacationMode && s.vacationStart != null && !ref.isBefore(s.vacationStart)
 
     fun isInVacationWindow(s: AppState, t: Instant): Boolean {
         if (!s.vacationMode || s.vacationStart == null) return false
-        if (dateOf(t).isBefore(dateOf(s.vacationStart))) return false
+        if (t.isBefore(s.vacationStart)) return false
         s.vacationEnd?.let { if (dateOf(t).isAfter(dateOf(it))) return false }
         return true
     }
@@ -521,7 +547,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         val used = vacationDaysThisYear(s)
         if (used + days > MAX_VACATION_DAYS) return VacationResult.DaysLeft(MAX_VACATION_DAYS - used)
         val ns = s.copy(vacationMode = true, vacationStart = start, vacationEnd = end, vacationsUsed = s.vacationsUsed + VacationUse(start, days))
-        return VacationResult.Ok(ns, !dateOf(start).isAfter(today()))
+        return VacationResult.Ok(ns, !start.isAfter(now()))
     }
 
     /**
@@ -531,7 +557,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     fun editVacation(s: AppState, start: Instant, end: Instant): VacationResult {
         val oldStart = s.vacationStart
         if (!s.vacationMode || oldStart == null) return planVacation(s, start, end)
-        val running = isVacationStarted(s)
+        val running = isVacationActive(s)
         if (running && !end.isAfter(now())) return VacationResult.EndInPast
         val without = s.copy(vacationsUsed = s.vacationsUsed.filter { it.start != oldStart })
         return planVacation(without, if (running) oldStart else start, end)

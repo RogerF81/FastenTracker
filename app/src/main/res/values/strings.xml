@@ -530,4 +530,6 @@
     <string name="vacationChangedTitle" formatted="false">"Vacation updated ✓"</string>
     <string name="vacationChangedMsg" formatted="false">"New period: %{start} – %{end}"</string>
     <string name="alertVacationEndInPast" formatted="false">"The end must be in the future. To end it now, use “Cancel”."</string>
+    <string name="alertVacationFastCounted" formatted="false">"Your running fast had reached its goal and was ended and counted at the start of your vacation."</string>
+    <string name="alertVacationFastDropped" formatted="false">"Your running fast had not reached its goal when your vacation started. It was discarded without consequences."</string>
 </resources>

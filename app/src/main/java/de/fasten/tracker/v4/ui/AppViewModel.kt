@@ -197,6 +197,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }, haptic = true)
             is EngineEvent.JokersExpired -> alert(s(R.string.alertJokerExpiredTitle), s(R.string.alertJokerExpiredMsg, "count" to e.count, "total" to e.total))
             is EngineEvent.JokerUsed -> alert(s(R.string.alertJokerUsedTitle), s(jokerUsedMsg, "streak" to e.streak), haptic = true)
+            is EngineEvent.FastClosedByVacation -> alert(
+                s(R.string.vacationActiveTitle), s(if (e.counted) R.string.alertVacationFastCounted else R.string.alertVacationFastDropped),
+            )
             EngineEvent.VacationEnded -> alert(s(R.string.alertVacationEndedTitle), s(R.string.alertVacationEndedMsg))
         }
     }
@@ -231,6 +234,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun stopFastPressed() {
         val st = _state.value
         val start = st.startTime ?: return
+        // Urlaub hat während der geöffneten App begonnen: Fasten endet zur Urlaubs-Startzeit
+        val takeover = engine.vacationTakeover(st)
+        if (takeover.state != st) return applyResult(takeover)
         val end = Instant.now()
         val durationMs = Duration.between(start, end).toMillis()
         if (engine.wouldSucceed(st, end)) {
@@ -396,9 +402,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val result = if (editing) engine.editVacation(_state.value, start, end) else engine.planVacation(_state.value, start, end)
         val msg = when (val r = result) {
             is FastingEngine.VacationResult.Ok -> {
-                var ns = r.state
-                if (r.startsNow) ns = ns.copy(isFasting = false, startTime = null, isEating = false, eatingStartTime = null)
-                commit(ns)
+                val ns = r.state
+                applyResult(engine.vacationTakeover(ns))
                 val from = ns.vacationStart ?: start
                 if (editing) alert(s(R.string.vacationChangedTitle), s(R.string.vacationChangedMsg, "start" to Fmt.date(from), "end" to Fmt.date(end)))
                 else if (r.startsNow) alert(s(R.string.vacationStartedTitle), s(R.string.vacationProtectedUntil, "date" to Fmt.date(end)))

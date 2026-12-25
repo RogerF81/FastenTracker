@@ -530,4 +530,6 @@
     <string name="vacationChangedTitle" formatted="false">"Urlaub geändert ✓"</string>
     <string name="vacationChangedMsg" formatted="false">"Neuer Zeitraum: %{start} – %{end}"</string>
     <string name="alertVacationEndInPast" formatted="false">"Das Ende muss in der Zukunft liegen. Zum sofortigen Beenden nutze „Abbrechen“."</string>
+    <string name="alertVacationFastCounted" formatted="false">"Dein laufendes Fasten hatte das Ziel erreicht und wurde zum Urlaubsstart beendet und gezählt."</string>
+    <string name="alertVacationFastDropped" formatted="false">"Dein laufendes Fasten hatte zum Urlaubsstart das Ziel noch nicht erreicht. Es wurde ohne Folgen verworfen."</string>
 </resources>
