@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Vacations: edit a planned or running vacation, start time is respected, aborted vacations under 3 days don't use one of the 5 yearly slots, reminder when a vacation ends
+- Statistics: jokers by weekday; the weekday analysis counts jokers as missed
+- A missed day can be rescued for up to 7 days with a joker or a late entry; previously the streak restarted at 1
+- A joker reserved for the next day is used even if the app isn't opened that day
+- Fix: a planned or canceled vacation protected the streak outside the vacation
+- Fix: the vacation allowance is counted in the year the vacation starts
+- Fix: correcting the streak after a successful day made it break the next morning
+- Fix: adding a second fast for a day already counted increased the streak
+- Fix: a joker for a late entry ended the running fast
+- Fix: deleting an entry releases the grace period it used
+- Fix: the latest change could get lost or be overwritten by an older state when saving
+
 ## 4.0.0-beta.2
 
 - Weekday goals: minimum of 12 hours per day

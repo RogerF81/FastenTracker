@@ -48,6 +48,10 @@ data class AppState(
     val longestFastMs: Long = 0,
     val pendingComeback: Boolean = false,
     val lastSuccessDate: LocalDate? = null,
+    /** Zuletzt gerissene Serie: Länge, letzter Erfolgstag und weeksClean. Damit lässt sich ein nachgetragener Tag noch anrechnen. */
+    val brokenStreak: Int = 0,
+    val brokenDate: LocalDate? = null,
+    val brokenWeeksClean: Int = 0,
     /** Gefastete Tage im aktuellen Lauf (Urlaub zählt nicht). Steuert Basis- und Durchhalte-Joker. */
     val weeksClean: Int = 0,
 

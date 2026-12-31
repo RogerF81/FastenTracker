@@ -21,12 +21,15 @@ class StateStore(context: Context) {
             BackupCodec.decodeStateString(String(file.readFully(), Charsets.UTF_8), zone)
         } catch (e: Exception) {
             Log.e("FT4", "State laden fehlgeschlagen", e)
+            // Unlesbare Datei aufheben, bevor der nächste Speichervorgang sie überschreibt
+            runCatching { file.baseFile.copyTo(File(file.baseFile.parentFile, "state-defekt-${System.currentTimeMillis()}.json")) }
             null
         }
     }
 
-    fun save(state: AppState, zone: ZoneId = ZoneId.systemDefault()): Unit = synchronized(lock) {
-        val bytes = BackupCodec.encodeStateString(state, zone).toByteArray(Charsets.UTF_8)
+    /** [state] wird erst innerhalb der Sperre gelesen, damit nie ein älterer Stand einen neueren überschreibt. */
+    fun save(zone: ZoneId = ZoneId.systemDefault(), state: () -> AppState): Unit = synchronized(lock) {
+        val bytes = BackupCodec.encodeStateString(state(), zone).toByteArray(Charsets.UTF_8)
         val out = file.startWrite()
         try {
             out.write(bytes)
