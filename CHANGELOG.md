@@ -4,7 +4,7 @@
 
 - Vacations: edit a planned or running vacation, start time is respected, aborted vacations under 3 days don't use one of the 5 yearly slots, reminder when a vacation ends
 - Statistics: jokers by weekday; the weekday analysis counts jokers as missed
-- A missed day can be rescued for up to 7 days with a joker or a late entry; previously the streak restarted at 1
+- A missed day can be rescued with a joker or a late entry (within a week if a new streak has already started); previously the streak restarted at 1
 - A joker reserved for the next day is used even if the app isn't opened that day
 - Fix: a planned or canceled vacation protected the streak outside the vacation
 - Fix: the vacation allowance is counted in the year the vacation starts

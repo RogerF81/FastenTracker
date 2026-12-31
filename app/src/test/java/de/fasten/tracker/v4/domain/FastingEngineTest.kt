@@ -417,9 +417,10 @@ class FastingEngineTest {
         assertEquals(1, today.streak)
         val rescued = e.addEntry(today, ok(11).start, ok(11).end, null).state
         assertEquals(102, rescued.streak); assertEquals(day(12), rescued.lastSuccessDate)
-        // nach mehr als einer Woche nicht mehr
-        c.instant = at(2026, 6, 20, 9)
-        assertEquals(0, e.addEntry(broken.copy(lastSuccessDate = day(10)), ok(11).start, ok(11).end, null).state.streak - 1)
+        // läuft die neue Serie schon länger, wird die alte nicht mehr angehängt
+        c.instant = at(2026, 6, 20, 11)
+        val later = broken.copy(streak = 9, lastSuccessDate = day(20), history = (12..20).map { ok(it) }.reversed() + broken.history)
+        assertEquals(10, e.addEntry(later, ok(11).start, ok(11).end, null).state.streak)
     }
 
     @Test fun lateEntryForCountedDayChangesNothing() {
