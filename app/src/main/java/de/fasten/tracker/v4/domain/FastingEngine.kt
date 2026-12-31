@@ -78,6 +78,27 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
     // ---------------------------------------------------------------- Einträge
 
+    enum class EntryProblem { ORDER, FUTURE, OVERLAP, LONG }
+
+    /** Prüft einen von Hand erfassten Eintrag. [EntryProblem.LONG] ist nur eine Rückfrage, alles andere ein Fehler. */
+    fun checkEntry(s: AppState, id: String?, start: Instant, end: Instant): EntryProblem? {
+        fun overlaps(from: Instant, to: Instant) = start.plusSeconds(60).isBefore(to) && end.minusSeconds(60).isAfter(from) // Sekunden aus der Minutenauswahl zählen nicht
+        val running = s.startTime.takeIf { s.isFasting && id == null } // beim Bearbeiten zieht syncRunningTimers den Beginn nach
+        return when {
+            !end.isAfter(start) -> EntryProblem.ORDER
+            end.isAfter(now().plusSeconds(60)) -> EntryProblem.FUTURE
+            s.history.any { it.type == EntryType.FAST && it.id != id && overlaps(it.start, it.end) } -> EntryProblem.OVERLAP
+            running != null && end.minusSeconds(60).isAfter(running) -> EntryProblem.OVERLAP
+            Duration.between(start, end).toHours() >= LONG_FAST_HOURS -> EntryProblem.LONG
+            else -> null
+        }
+    }
+
+    /** War der geänderte oder gelöschte Eintrag der Rekord, gilt wieder der längste verbliebene. */
+    private fun refreshRecord(s: AppState, old: FastEntry?): AppState =
+        if (old?.type != EntryType.FAST || old.durationMs != s.longestFastMs) s
+        else s.copy(longestFastMs = s.history.filter { it.type == EntryType.FAST && (it.targetReached || it.usedGrace) }.maxOfOrNull { it.durationMs } ?: 0)
+
     fun addEntry(s0: AppState, start: Instant, end: Instant, existingId: String?, skipJokerPrompt: Boolean = false): EngineResult {
         val durationMs = Duration.between(start, end).toMillis()
         val target = targetFor(s0, start)
@@ -89,7 +110,8 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
         if (existingId != null) {
             val newHistory = sortDesc(s0.history.map { if (it.id == existingId) entry else it })
-            var s = recomputeStreak(s0.copy(history = newHistory), s0.history)
+            val edited = refreshRecord(releaseGrace(s0.copy(history = newHistory), existing), existing)
+            var s = restoreBrokenStreak(edited, dateOf(end), events) ?: recomputeStreak(edited, s0.history)
             if (durationMs > s.longestFastMs) s = s.copy(longestFastMs = durationMs)
             s = syncRunningTimers(s, entry)
             return applyCleanRun(s, events)
@@ -97,7 +119,9 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
         var successful = c.reached
         var lastGrace = s0.lastGraceDate
-        if (c.nearMiss) {
+        if (!successful && isDayCounted(s0, dateOf(end))) {
+            events += EngineEvent.ExtraFastMissed(durationMs)
+        } else if (c.nearMiss) {
             if (!graceUsedThisWeek(s0)) {
                 successful = true
                 lastGrace = now()
@@ -136,7 +160,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
             if (week.first.isNotEmpty()) reasons += BonusReason.Overtime
             if (week.second != null) s = s.copy(lastBonusWeek = week.second)
 
-            s = streakUpdate(s, dateOf(end), events) ?: s
+            s = countDay(s, dateOf(end), s0.history, events)
 
             if (extra.isNotEmpty()) {
                 s = appendLog(s.copy(jokerBatches = s.jokerBatches + extra), extra.map { it.amount to it.reason })
@@ -150,7 +174,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     fun deleteEntry(s0: AppState, id: String): EngineResult {
         val entry = s0.history.firstOrNull { it.id == id } ?: return EngineResult(s0)
         val newHistory = s0.history.filter { it.id != id }
-        var s = recomputeStreak(s0.copy(history = newHistory), s0.history)
+        var s = recomputeStreak(refreshRecord(releaseGrace(s0.copy(history = newHistory), entry), entry), s0.history)
         // Laufende Essenszeit nachziehen, falls sie durch den gelöschten Eintrag definiert war
         if (s.isEating && s.eatingStartTime != null && entry.type == EntryType.FAST &&
             abs(Duration.between(entry.end, s.eatingStartTime).toMillis()) < 60_000
@@ -162,6 +186,15 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
             s = appendLog(s.copy(jokerBatches = s.jokerBatches + JokerBatch(newId(), 1, today(), null, "refund")), listOf(1 to "refund"))
         }
         return applyCleanRun(s, mutableListOf())
+    }
+
+    /** Gibt die Gnadenfrist der Woche wieder frei, wenn der Eintrag, der sie verbraucht hat, gelöscht oder so korrigiert wurde, dass er sie nicht mehr braucht. */
+    private fun releaseGrace(s: AppState, old: FastEntry?): AppState {
+        val grace = s.lastGraceDate ?: return s
+        if (old?.usedGrace != true || s.history.any { it.id == old.id && it.usedGrace }) return s
+        val week = startOfWeek(dateOf(old.end))
+        if (startOfWeek(dateOf(grace)) != week) return s
+        return if (s.history.any { it.usedGrace && startOfWeek(dateOf(it.end)) == week }) s else s.copy(lastGraceDate = null)
     }
 
     private fun syncRunningTimers(s: AppState, edited: FastEntry): AppState {
@@ -178,6 +211,58 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
     // ---------------------------------------------------------------- Streak
 
+    /** Ist dieser Tag schon durch Fasten, Joker oder Urlaub abgedeckt? */
+    fun isDayCounted(s: AppState, day: LocalDate = today()): Boolean = s.lastSuccessDate == day || day in coveredDays(s.history)
+
+    private fun coveredDays(history: List<FastEntry>): Set<LocalDate> = history
+        .filter { it.type != EntryType.FAST || it.targetReached || it.usedGrace }
+        .map { dateOf(it.end) }.toSet()
+
+    /** Serie auf 0 setzen und merken, damit ein Joker oder nachgetragenes Fasten den verpassten Tag noch retten kann. */
+    private fun breakStreak(s: AppState): AppState =
+        if (s.streak <= 0) s
+        else s.copy(streak = 0, pendingComeback = true, brokenStreak = s.streak, brokenDate = s.lastSuccessDate, brokenWeeksClean = s.weeksClean)
+
+    /**
+     * Setzt eine gerissene Serie fort, wenn mit dem Eintrag für [date] alle Tage seit dem Riss belegt sind.
+     * Nur bis [RESTORE_DAYS] Tage zurück. null = keine Lücke geschlossen. [s] enthält den neuen Eintrag schon.
+     */
+    private fun restoreBrokenStreak(s: AppState, date: LocalDate, events: MutableList<EngineEvent>): AppState? {
+        val from = s.brokenDate ?: return null
+        val lsd = s.lastSuccessDate ?: return null
+        val until = maxOf(lsd, date)
+        if (s.brokenStreak <= 0 || !date.isAfter(from) || ChronoUnit.DAYS.between(from, until) > RESTORE_DAYS) return null
+        val covered = coveredDays(s.history)
+        val days = generateSequence(from.plusDays(1)) { it.plusDays(1) }.takeWhile { !it.isAfter(until) }.toList()
+        if (days.any { it !in covered }) return null
+        val vacationOnly = days.filter { d -> s.history.none { it.type != EntryType.VACATION && dateOf(it.end) == d } }
+        var out = s.copy(
+            streak = s.brokenStreak, weeksClean = s.brokenWeeksClean, lastSuccessDate = from,
+            brokenStreak = 0, brokenDate = null, brokenWeeksClean = 0,
+        )
+        for (d in days) out = increment(out, d, d in vacationOnly, events)
+        return out
+    }
+
+    /** Einen neuen Erfolgstag anrechnen. [s] enthält den Eintrag schon, [oldHistory] noch nicht. */
+    private fun countDay(s: AppState, date: LocalDate, oldHistory: List<FastEntry>, events: MutableList<EngineEvent>): AppState {
+        restoreBrokenStreak(s, date, events)?.let { return it }
+        val lsd = s.lastSuccessDate
+        if (lsd != null && date.isBefore(lsd)) {
+            // Nachtrag: verlängert die Serie nur, wenn er direkt vor ihrem ersten Tag liegt. Der letzte Erfolgstag bleibt.
+            val extends = s.streak > 0 && date == lsd.minusDays(s.streak.toLong()) && date !in coveredDays(oldHistory)
+            return if (extends) s.copy(streak = s.streak + 1, longestStreak = max(s.longestStreak, s.streak + 1)) else s
+        }
+        return streakUpdate(s, date, events) ?: s
+    }
+
+    /** Liegen alle Tage zwischen zwei Erfolgen im laufenden Urlaub? Ein nur geplanter oder abgesagter Urlaub schützt nicht. */
+    private fun vacationCovers(s: AppState, after: LocalDate, before: LocalDate): Boolean {
+        val vs = s.vacationStart ?: return false
+        if (!isVacationActive(s) || after.plusDays(1).isBefore(dateOf(vs))) return false
+        return s.vacationEnd?.let { !before.minusDays(1).isAfter(dateOf(it)) } ?: true
+    }
+
     /** Entspricht checkStreakUpdate. null = keine Änderung (Tag bereits gezählt). */
     fun streakUpdate(s: AppState, date: LocalDate, events: MutableList<EngineEvent>): AppState? {
         val lsd = s.lastSuccessDate
@@ -187,15 +272,11 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         }
         if (date == lsd) return null
         val diff = abs(ChronoUnit.DAYS.between(lsd, date))
-        var bridged = isVacationActive(s)
-        s.vacationEnd?.let { ve ->
-            val vEnd = dateOf(ve)
-            if (!lsd.isAfter(vEnd) && ChronoUnit.DAYS.between(vEnd, date) <= 1) bridged = true
-        }
+        val bridged = vacationCovers(s, lsd, date)
         if (diff == 1L) return increment(s, date, false, events)
         if (bridged) return increment(s, date, true, events)
         if (date.isAfter(lsd)) {
-            return s.copy(pendingComeback = s.pendingComeback || s.streak > 0, streak = 1, weeksClean = 1, lastSuccessDate = date)
+            return breakStreak(s).copy(streak = 1, weeksClean = 1, lastSuccessDate = date)
         }
         return null
     }
@@ -370,8 +451,8 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         val events = mutableListOf<EngineEvent>()
         val ts = jokerTimestamp(s0)
         var s = spendJoker(s0.copy(isFasting = false, startTime = null, isEating = false, eatingStartTime = null))
-        s = streakUpdate(s, dateOf(ts), events) ?: s
         s = s.copy(history = sortDesc(listOf(jokerEntry(ts)) + s.history))
+        s = countDay(s, dateOf(ts), s0.history, events)
         events += EngineEvent.JokerUsed(s.streak)
         return applyCleanRun(s, events)
     }
@@ -379,11 +460,13 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     /** Joker für ein gerade beendetes, verfehltes Fasten einlösen. */
     fun redeemJokerForEnd(s0: AppState, end: Instant, durationMs: Long): EngineResult {
         val events = mutableListOf<EngineEvent>()
-        val ts = jokerTimestamp(s0)
-        var s = spendJoker(s0.copy(isFasting = false, startTime = null))
-        s = streakUpdate(s, dateOf(end), events) ?: s
+        // Nachgetragenes Fasten eines früheren Tages: Joker auf diesen Tag legen, laufende Timer nicht anfassen
+        val past = dateOf(end).isBefore(today())
+        val ts = if (past) end else jokerTimestamp(s0)
+        var s = spendJoker(if (past) s0 else s0.copy(isFasting = false, startTime = null, isEating = true, eatingStartTime = now()))
+        s = s.copy(history = sortDesc(listOf(jokerEntry(ts)) + s.history))
+        s = countDay(s, dateOf(ts), s0.history, events)
         if (durationMs > s.longestFastMs) s = s.copy(longestFastMs = durationMs)
-        s = s.copy(history = sortDesc(listOf(jokerEntry(ts)) + s.history), isEating = true, eatingStartTime = now())
         events += EngineEvent.JokerUsed(s.streak)
         return applyCleanRun(s, events)
     }
@@ -402,16 +485,25 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         events += takeover.events
         var s = vacationSync(takeover.state)
 
-        // Streak-Bruch erkennen (ohne laufenden/überbrückenden Urlaub)
+        // Vorgemerkten Joker auflösen – auch nachträglich, wenn die App an dem Tag nicht geöffnet wurde
         val today = today()
-        val lsd = s.lastSuccessDate
-        if (lsd != null && s.pendingJokerDate != today && lsd != today) {
-            val diff = abs(ChronoUnit.DAYS.between(lsd, today))
-            if (diff > 1 && !isVacationActive(s)) {
-                val bridged = s.vacationEnd?.let { ve -> val vEnd = dateOf(ve); !lsd.isAfter(vEnd) && ChronoUnit.DAYS.between(vEnd, today) <= 1 } ?: false
-                if (!bridged) s = s.copy(streak = 0)
+        s.pendingJokerDate?.takeIf { !it.isAfter(today) }?.let { day ->
+            val last = s.lastSuccessDate
+            val needed = last == null || last.isBefore(day)
+            val reachable = day == today || last == day.minusDays(1)
+            s = s.copy(pendingJokerDate = null)
+            if (needed && reachable && totalJokers(s) > 0) {
+                val before = s.history
+                val ts = if (day == today) now() else day.atTime(12, 0).atZone(zone).toInstant()
+                s = spendJoker(if (day == today) s.copy(isFasting = false, startTime = null) else s)
+                s = s.copy(history = sortDesc(listOf(jokerEntry(ts)) + s.history))
+                s = countDay(s, day, before, events)
+                events += EngineEvent.JokerUsed(s.streak)
             }
         }
+
+        // Streak-Bruch erkennen. Urlaubstage hat vacationSync oben schon eingetragen.
+        s.lastSuccessDate?.let { if (ChronoUnit.DAYS.between(it, today) > 1) s = breakStreak(s) }
 
         // Urlaub automatisch beenden
         if (s.vacationMode && s.vacationEnd != null && now().isAfter(s.vacationEnd)) {
@@ -424,23 +516,6 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         if (expired > 0) {
             s = appendLog(s.copy(jokerBatches = active), listOf(-expired to "expired"))
             events += EngineEvent.JokersExpired(expired, totalJokers(s))
-        }
-
-        // Vorgemerkten Joker auflösen
-        val pending = s.pendingJokerDate
-        if (pending != null) {
-            if (pending == today) {
-                s = spendJoker(s)
-                val ns = if (s.streak > 0) s.streak + 1 else 1
-                s = s.copy(
-                    streak = ns, longestStreak = max(s.longestStreak, ns), lastSuccessDate = today, pendingJokerDate = null,
-                    isFasting = false, startTime = null,
-                    history = sortDesc(listOf(jokerEntry(now())) + s.history),
-                )
-                events += EngineEvent.JokerUsed(ns)
-            } else if (pending.isBefore(today)) {
-                s = s.copy(pendingJokerDate = null)
-            }
         }
 
         // Verpassten Jahrestag nachtragen
@@ -492,7 +567,9 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         val vEnd = s.vacationEnd?.let { dateOf(it) } ?: LocalDate.of(2099, 1, 1)
         val target = minOf(today(), vEnd)
         var cursor = maxOf(lsd.plusDays(1), vStart)
-        var streak = s.streak; var last = lsd
+        // Lücke schon vor dem Urlaub: die rettet er nicht
+        val base = if (vStart.isAfter(lsd.plusDays(1))) breakStreak(s).copy(weeksClean = 0) else s
+        var streak = base.streak; var last = lsd
         val add = mutableListOf<FastEntry>()
         while (!cursor.isAfter(target)) {
             val has = s.history.any { dateOf(it.end) == cursor && (it.type == EntryType.VACATION || it.targetReached || it.type == EntryType.JOKER) }
@@ -504,8 +581,8 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
             last = cursor
             cursor = cursor.plusDays(1)
         }
-        if (add.isEmpty()) return s
-        return s.copy(history = sortDesc(add + s.history), streak = streak, lastSuccessDate = last, longestStreak = max(s.longestStreak, streak))
+        if (last == lsd) return s
+        return base.copy(history = sortDesc(add + s.history), streak = streak, lastSuccessDate = last, longestStreak = max(s.longestStreak, streak))
     }
 
     // ---------------------------------------------------------------- Urlaub
@@ -520,8 +597,9 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         return true
     }
 
-    fun vacationsThisYear(s: AppState): List<VacationUse> = s.vacationsUsed.filter { dateOf(it.start).year == today().year }
-    fun vacationDaysThisYear(s: AppState): Int = vacationsThisYear(s).sumOf { it.days }
+    /** Das Kontingent gehört zum Jahr, in dem der Urlaub beginnt – nicht zum Jahr, in dem er geplant wird. */
+    fun vacationsThisYear(s: AppState, year: Int = today().year): List<VacationUse> = s.vacationsUsed.filter { dateOf(it.start).year == year }
+    fun vacationDaysThisYear(s: AppState, year: Int = today().year): Int = vacationsThisYear(s, year).sumOf { it.days }
 
     sealed interface VacationResult {
         data class Ok(val state: AppState, val startsNow: Boolean) : VacationResult
@@ -534,17 +612,18 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     }
 
     /** Urlaube, die aufs Jahreskontingent zählen: vorzeitig beendete unter 3 Tagen nicht (ihre Tage zählen trotzdem). */
-    fun countedVacationsThisYear(s: AppState): List<VacationUse> = vacationsThisYear(s).filter { it.days >= MIN_VACATION_DAYS }
+    fun countedVacationsThisYear(s: AppState, year: Int = today().year): List<VacationUse> = vacationsThisYear(s, year).filter { it.days >= MIN_VACATION_DAYS }
 
-    fun canPlanVacation(s: AppState): Boolean = countedVacationsThisYear(s).size < MAX_VACATIONS_PER_YEAR
+    fun canPlanVacation(s: AppState, year: Int = today().year): Boolean = countedVacationsThisYear(s, year).size < MAX_VACATIONS_PER_YEAR
 
     fun planVacation(s: AppState, start: Instant, end: Instant): VacationResult {
         if (!end.isAfter(start)) return VacationResult.EndBeforeStart
-        if (!canPlanVacation(s)) return VacationResult.YearLimit
+        val year = dateOf(start).year
+        if (!canPlanVacation(s, year)) return VacationResult.YearLimit
         val days = ceil(Duration.between(start, end).toMillis() / 86_400_000.0).toInt()
         if (days < MIN_VACATION_DAYS) return VacationResult.TooShort
         if (days > 21) return VacationResult.TooLong
-        val used = vacationDaysThisYear(s)
+        val used = vacationDaysThisYear(s, year)
         if (used + days > MAX_VACATION_DAYS) return VacationResult.DaysLeft(MAX_VACATION_DAYS - used)
         val ns = s.copy(vacationMode = true, vacationStart = start, vacationEnd = end, vacationsUsed = s.vacationsUsed + VacationUse(start, days))
         return VacationResult.Ok(ns, !start.isAfter(now()))
@@ -565,12 +644,14 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
     sealed interface VacationEnd { data object Canceled : VacationEnd; data object SameDay : VacationEnd; data class Ended(val days: Int) : VacationEnd }
 
-    fun endVacation(s: AppState): Pair<AppState, VacationEnd> {
+    fun endVacation(s0: AppState): Pair<AppState, VacationEnd> {
+        val s = vacationSync(s0) // Tage bis heute noch eintragen, danach schützt der Urlaub nicht mehr
         val vs = s.vacationStart ?: return s.copy(vacationMode = false) to VacationEnd.Canceled
         val off = s.copy(vacationMode = false)
         val now = now()
         if (now.isBefore(vs)) return off.copy(vacationsUsed = s.vacationsUsed.filter { it.start != vs }) to VacationEnd.Canceled
-        val days = ceil(Duration.between(vs, now).toMillis() / 86_400_000.0).toInt()
+        val until = s.vacationEnd?.let { minOf(it, now) } ?: now
+        val days = ceil(Duration.between(vs, until).toMillis() / 86_400_000.0).toInt()
         if (days <= 0) return off.copy(vacationsUsed = s.vacationsUsed.filter { it.start != vs }) to VacationEnd.SameDay
         return off.copy(vacationsUsed = s.vacationsUsed.map { if (it.start == vs) it.copy(days = days) else it }) to VacationEnd.Ended(days)
     }
@@ -580,12 +661,16 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     fun applyMigration(s: AppState, streak: Int, jokers: Int): AppState = s.copy(
         streak = streak, longestStreak = max(s.longestStreak, streak),
         importedJokers = jokers, importedJokersDate = now(), importedJokersSpent = 0,
-        lastSuccessDate = if (streak > 0) today().minusDays(1) else null,
+        lastSuccessDate = if (streak > 0) correctedSuccessDate(s) else null, brokenStreak = 0, brokenDate = null,
         fastingOriginDate = today().minusDays(streak.toLong()), migrationDone = true,
     )
 
     fun correctStreak(s: AppState, value: Int): AppState =
-        s.copy(streak = value, longestStreak = max(s.longestStreak, value), lastSuccessDate = today().minusDays(1))
+        s.copy(streak = value, longestStreak = max(s.longestStreak, value), lastSuccessDate = correctedSuccessDate(s), brokenStreak = 0, brokenDate = null)
+
+    /** Heute schon erfolgreich → heute, sonst gestern. Sonst würde die korrigierte Serie am nächsten Morgen reißen. */
+    private fun correctedSuccessDate(s: AppState): LocalDate =
+        today().let { if (isDayCounted(s, it)) it else it.minusDays(1) }
 
     // ---------------------------------------------------------------- Hilfen
 
@@ -601,6 +686,8 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     companion object {
         const val FULL_TOLERANCE_MIN = 10
         const val GRACE_WINDOW_MIN = 60
+        const val RESTORE_DAYS = 7
+        const val LONG_FAST_HOURS = 30
         const val MAX_VACATIONS_PER_YEAR = 5
         const val MIN_VACATION_DAYS = 3
         const val MAX_VACATION_DAYS = 42

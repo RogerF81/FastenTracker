@@ -377,4 +377,132 @@ class FastingEngineTest {
         // Mittwoch 3.: verfehlt → 0 %
         assertEquals(0, st.overview(s).weekday.first { it.day == java.time.DayOfWeek.WEDNESDAY }.successRate)
     }
+
+    // ---------------------------------------------------------------- Serie: Lücken, Nachträge, Urlaub
+
+    private fun day(d: Int): LocalDate = LocalDate.of(2026, 6, d)
+    private fun ok(d: Int): FastEntry = FastEntry("ok$d", at(2026, 6, d, 10).minus(Duration.ofHours(16)), at(2026, 6, d, 10), 16 * 3_600_000L, true, EntryType.FAST)
+
+    /** Serie 100, letzter Erfolg am 10.6. */
+    private fun run100() = AppState(
+        streak = 100, weeksClean = 100, longestStreak = 100, lastSuccessDate = day(10), history = listOf(ok(10), ok(9), ok(8)),
+        jokerBatches = listOf(JokerBatch("j", 5, day(1), null, "base")), cleanRunMarker = "", lastAnniversaryYear = 2026,
+    )
+
+    @Test fun plannedOrCanceledVacationDoesNotProtectStreak() {
+        val (_, e) = newEngine(at(2026, 6, 12, 9))
+        val planned = run100().copy(vacationMode = true, vacationStart = at(2026, 8, 1, 8), vacationEnd = at(2026, 8, 10, 8))
+        assertEquals(0, e.onAppOpen(planned).state.streak)
+        assertEquals(0, e.onAppOpen(e.endVacation(planned).first).state.streak)
+    }
+
+    @Test fun missedDaysAfterVacationBreakStreakOnFirstOpen() {
+        val (c, e) = newEngine(at(2026, 6, 16, 9))
+        val s = run100().copy(vacationMode = true, vacationStart = at(2026, 6, 11, 8), vacationEnd = at(2026, 6, 15, 20))
+        assertEquals(105, e.onAppOpen(s).state.streak) // Tag nach dem Urlaub: noch alles gut
+        c.instant = at(2026, 6, 20, 9)
+        assertEquals(0, e.onAppOpen(s).state.streak)
+    }
+
+    @Test fun jokerOrLateEntryRescuesMissedDay() {
+        val (c, e) = newEngine(at(2026, 6, 12, 9))
+        val broken = e.onAppOpen(run100()).state
+        assertEquals(0, broken.streak)
+        val joker = e.applyJokerToday(broken).state
+        assertEquals(101, joker.streak); assertEquals(day(11), joker.lastSuccessDate)
+        assertEquals(101, e.addEntry(broken, ok(11).start, ok(11).end, null).state.streak)
+        // auch wenn der heutige Erfolg schon eingetragen ist
+        c.instant = at(2026, 6, 12, 11)
+        val today = e.addEntry(broken, ok(12).start, ok(12).end, null).state
+        assertEquals(1, today.streak)
+        val rescued = e.addEntry(today, ok(11).start, ok(11).end, null).state
+        assertEquals(102, rescued.streak); assertEquals(day(12), rescued.lastSuccessDate)
+        // läuft die neue Serie schon länger, wird die alte nicht mehr angehängt
+        c.instant = at(2026, 6, 20, 11)
+        val later = broken.copy(streak = 9, lastSuccessDate = day(20), history = (12..20).map { ok(it) }.reversed() + broken.history)
+        assertEquals(10, e.addEntry(later, ok(11).start, ok(11).end, null).state.streak)
+    }
+
+    @Test fun lateEntryForCountedDayChangesNothing() {
+        val (_, e) = newEngine(at(2026, 6, 10, 20))
+        val s = e.addEntry(run100(), at(2026, 6, 8, 17), at(2026, 6, 9, 11), null).state
+        assertEquals(100, s.streak); assertEquals(day(10), s.lastSuccessDate)
+    }
+
+    @Test fun queuedJokerCountsWithoutOpeningTheApp() {
+        val (c, e) = newEngine(at(2026, 6, 10, 12))
+        val queued = e.queueJokerTomorrow(run100())
+        c.instant = at(2026, 6, 12, 9)
+        val s = e.onAppOpen(queued).state
+        assertEquals(101, s.streak); assertEquals(4, e.totalJokers(s)); assertEquals(null, s.pendingJokerDate)
+    }
+
+    @Test fun correctedStreakSurvivesNextMorning() {
+        val (c, e) = newEngine(at(2026, 6, 10, 20))
+        val s = e.correctStreak(run100(), 120)
+        c.instant = at(2026, 6, 11, 8)
+        assertEquals(120, e.onAppOpen(s).state.streak)
+    }
+
+    @Test fun jokerForPastFastKeepsRunningFast() {
+        val (_, e) = newEngine(at(2026, 6, 10, 20))
+        val s = e.redeemJokerForEnd(run100().copy(isFasting = true, startTime = at(2026, 6, 10, 18)), at(2026, 6, 5, 10), 12 * 3_600_000L).state
+        assertTrue(s.isFasting)
+        assertEquals(day(5), e.dateOf(s.history.single { it.type == EntryType.JOKER }.end))
+    }
+
+    @Test fun vacationQuotaBelongsToStartYear() {
+        val (_, e) = newEngine(at(2026, 12, 31, 19))
+        val s = AppState(vacationsUsed = List(5) { VacationUse(at(2026, 1 + it, 5, 0), 8) })
+        assertTrue(e.planVacation(s, at(2026, 12, 31, 20), at(2027, 1, 7, 8)) is FastingEngine.VacationResult.YearLimit)
+        assertTrue(e.planVacation(s, at(2027, 2, 1, 8), at(2027, 2, 8, 8)) is FastingEngine.VacationResult.Ok)
+    }
+
+    @Test fun deletingGraceEntryReleasesGrace() {
+        val (_, e) = newEngine(at(2026, 6, 10, 20))
+        val s = e.addEntry(run100().copy(streak = 99, lastSuccessDate = day(9), history = listOf(ok(9))), at(2026, 6, 9, 18), at(2026, 6, 10, 9, 20), null).state
+        assertTrue(e.graceUsedThisWeek(s))
+        assertFalse(e.graceUsedThisWeek(e.deleteEntry(s, s.history.first { it.usedGrace }.id).state))
+    }
+
+    @Test fun extraFastOnCountedDayHasNoConsequences() {
+        val (_, e) = newEngine(at(2026, 6, 10, 20))
+        for (start in listOf(at(2026, 6, 10, 15), at(2026, 6, 10, 4, 30))) { // klar verfehlt / knapp verfehlt
+            val r = e.endFast(run100().copy(isFasting = true, startTime = start))
+            assertEquals(1, r.events.size); assertTrue(r.events[0] is EngineEvent.ExtraFastMissed)
+            assertEquals(100, r.state.streak); assertFalse(e.graceUsedThisWeek(r.state))
+        }
+    }
+
+    @Test fun manualEntriesAreChecked() {
+        val (_, e) = newEngine(at(2026, 6, 10, 20))
+        val s = run100().copy(isFasting = true, startTime = at(2026, 6, 10, 18))
+        assertEquals(FastingEngine.EntryProblem.ORDER, e.checkEntry(s, null, at(2026, 6, 5, 10), at(2026, 6, 5, 9)))
+        assertEquals(FastingEngine.EntryProblem.FUTURE, e.checkEntry(s, null, at(2026, 6, 10, 19), at(2026, 6, 10, 21)))
+        assertEquals(FastingEngine.EntryProblem.OVERLAP, e.checkEntry(s, null, at(2026, 6, 9, 9), at(2026, 6, 9, 12)))
+        assertEquals(FastingEngine.EntryProblem.OVERLAP, e.checkEntry(s, null, at(2026, 6, 10, 12), at(2026, 6, 10, 19)))
+        assertEquals(FastingEngine.EntryProblem.LONG, e.checkEntry(s, null, at(2026, 6, 4, 10), at(2026, 6, 5, 18)))
+        assertEquals(null, e.checkEntry(s, null, at(2026, 6, 9, 10), at(2026, 6, 9, 18))) // grenzt genau an
+        assertEquals(null, e.checkEntry(s, "ok9", at(2026, 6, 8, 19), at(2026, 6, 9, 10))) // sich selbst bearbeiten
+    }
+
+    @Test fun correctingRecordEntryCorrectsRecord() {
+        val (_, e) = newEngine(at(2026, 6, 10, 20))
+        val wrong = e.addEntry(run100().copy(longestFastMs = 16 * 3_600_000L), at(2026, 6, 3, 10), at(2026, 6, 5, 10), null).state
+        assertEquals(48 * 3_600_000L, wrong.longestFastMs)
+        val id = wrong.history.first { it.durationMs == 48 * 3_600_000L }.id
+        assertEquals(17 * 3_600_000L, e.addEntry(wrong, at(2026, 6, 4, 17), at(2026, 6, 5, 10), id).state.longestFastMs)
+        assertEquals(16 * 3_600_000L, e.deleteEntry(wrong, id).state.longestFastMs)
+    }
+
+    @Test fun monthOverviewSeparatesJokerAndVacation() {
+        val (_, e) = newEngine(at(2026, 6, 8, 7))
+        fun mark(d: Int, type: EntryType) = at(2026, 6, d, 12).let { FastEntry("$type$d", it, it, 0, true, type) }
+        val may = ok(1).copy(id = "may", start = at(2026, 5, 30, 18), end = at(2026, 5, 31, 10))
+        val grace = ok(2).copy(targetReached = false, usedGrace = true)
+        val fail = ok(5).copy(targetReached = false)
+        val m = Stats(e, zone).monthOverview(AppState(history = listOf(may, ok(1), grace, mark(3, EntryType.JOKER), mark(4, EntryType.VACATION), fail)), day(8))
+        // 1.–7.: 2 Erfolge, Joker, Urlaub, Abbruch, 2 Tage ohne Eintrag; der 8. ist noch offen
+        assertEquals(Stats.MonthOverview(success = 2, fail = 1, notTracked = 2, trackableDays = 6, jokers = 1, vacation = 1), m)
+    }
 }

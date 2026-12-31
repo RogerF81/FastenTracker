@@ -80,6 +80,9 @@ object BackupCodec {
             longestFastMs = p.long("longestFastMs") ?: 0,
             pendingComeback = p.bool("pendingComeback") ?: false,
             lastSuccessDate = p.date("lastSuccessDate"),
+            brokenStreak = p.long("brokenStreak")?.toInt() ?: 0,
+            brokenDate = p.date("brokenDate"),
+            brokenWeeksClean = p.long("brokenWeeksClean")?.toInt() ?: 0,
             weeksClean = p.long("weeksClean")?.toInt() ?: 0,
             jokerBatches = (p["jokerBatches"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::decodeBatch) },
             // Altstand ohne Batch-System: bisherige Joker werden zum Import-Pool
@@ -179,6 +182,9 @@ object BackupCodec {
         put("pendingComeback", s.pendingComeback)
         putStr("lastSuccessDate", s.lastSuccessDate?.toString())
         put("weeksClean", s.weeksClean)
+        put("brokenStreak", s.brokenStreak)
+        putStr("brokenDate", s.brokenDate?.toString())
+        put("brokenWeeksClean", s.brokenWeeksClean)
         put("jokerBatches", buildJsonArray {
             s.jokerBatches.forEach { b ->
                 add(buildJsonObject {

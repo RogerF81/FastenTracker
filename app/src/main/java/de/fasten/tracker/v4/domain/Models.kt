@@ -48,6 +48,10 @@ data class AppState(
     val longestFastMs: Long = 0,
     val pendingComeback: Boolean = false,
     val lastSuccessDate: LocalDate? = null,
+    /** Zuletzt gerissene Serie: Länge, letzter Erfolgstag und weeksClean. Damit lässt sich ein nachgetragener Tag noch anrechnen. */
+    val brokenStreak: Int = 0,
+    val brokenDate: LocalDate? = null,
+    val brokenWeeksClean: Int = 0,
     /** Gefastete Tage im aktuellen Lauf (Urlaub zählt nicht). Steuert Basis- und Durchhalte-Joker. */
     val weeksClean: Int = 0,
 
@@ -95,6 +99,8 @@ sealed interface EngineEvent {
     data class NearMissOfferJoker(val durationMs: Long, val end: Instant) : EngineEvent
     data class NearMissNoJoker(val durationMs: Long) : EngineEvent
     data class GoalMissedOfferJoker(val durationMs: Long, val end: Instant, val target: Int) : EngineEvent
+    /** Ziel verfehlt, aber der Tag zählt schon: keine Folgen für Serie, Gnadenfrist und Joker. */
+    data class ExtraFastMissed(val durationMs: Long) : EngineEvent
     data class GoalMissed(val durationMs: Long, val target: Int) : EngineEvent
     data class StreakEnded(val durationMs: Long, val target: Int) : EngineEvent
     data class JokerEarnedBase(val weeks: Int) : EngineEvent

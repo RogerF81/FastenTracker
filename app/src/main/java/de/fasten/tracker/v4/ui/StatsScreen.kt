@@ -236,6 +236,10 @@ private fun AdvancedStats(vm: AppViewModel, s: AppState, ov: Stats.Overview) {
                 Triple("${m.fail}", tr(R.string.statsMonthFails), FtColors.Red).let { MiniStat(it) }
                 Triple("${m.notTracked}", tr(R.string.statsMonthNotTracked), FtColors.SubText).let { MiniStat(it) }
             }
+            if (m.jokers > 0 || m.vacation > 0) Row(Modifier.padding(top = 8.dp)) {
+                MiniStat(Triple("${m.jokers}", tr(R.string.statsMonthJokers), FtColors.Joker))
+                MiniStat(Triple("${m.vacation}", tr(R.string.statsMonthVacation), FtColors.Cyan))
+            }
             LinearProgressIndicator(
                 progress = { (m.success.toFloat() / max(1, m.trackableDays)).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp), color = FtColors.Green, trackColor = Color(0xFF1E293B),

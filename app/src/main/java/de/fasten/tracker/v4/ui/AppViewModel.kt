@@ -21,7 +21,9 @@ import de.fasten.tracker.v4.domain.Stats
 import de.fasten.tracker.v4.platform.AutoBackup
 import de.fasten.tracker.v4.platform.HealthSync
 import de.fasten.tracker.v4.platform.Reminders
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,6 +69,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var reminderKey: Any? = null
 
+    /** Überlebt das Schließen der App – sonst ginge die letzte Änderung verloren, wenn man direkt danach beendet. */
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     // ------------------------------------------------------------------ Automatisches Backup
     private val _backupFolder = MutableStateFlow<String?>(null)
     val backupFolder: StateFlow<String?> = _backupFolder.asStateFlow()
@@ -95,7 +100,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val legacy = if (loadedState == null) withContext(Dispatchers.IO) { LegacyImport.read(ctx, zone) } else null
             _state.value = when {
                 loadedState != null -> loadedState
-                legacy != null -> legacy.copy(onboardingDone = true).also { st -> withContext(Dispatchers.IO) { store.save(st, zone) } }
+                legacy != null -> legacy.copy(onboardingDone = true).also { st -> withContext(Dispatchers.IO) { store.save(zone) { st } } }
                 else -> AppState()
             }
             _loaded.value = true
@@ -111,7 +116,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun commit(s: AppState) {
         val old = _state.value
         _state.value = s
-        viewModelScope.launch(Dispatchers.IO) { store.save(s, zone) }
+        // Immer den neuesten Stand schreiben: parallele Aufträge können sich überholen
+        saveScope.launch { store.save(zone) { _state.value } }
         val key = listOf(
             s.useFixedWindow, s.windowStartMin, s.windowEndMin, s.notifyPre60, s.notifyPre30, s.notifyExact,
             s.isFasting, s.startTime, s.targetHours, s.weekdayGoalsEnabled, s.weekdayTargets, s.isEating, s.eatingStartTime, s.vacationMode, s.vacationStart, s.vacationEnd,
@@ -119,7 +125,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
         if (key != reminderKey) {
             reminderKey = key
-            viewModelScope.launch(Dispatchers.Default) { runCatching { Reminders.rescheduleAll(ctx, s, engine) } }
+            saveScope.launch { runCatching { Reminders.rescheduleAll(ctx, _state.value, engine) } }
         }
         if (s.hcSyncEnabled && (old.history != s.history || old.startTime != s.startTime || old.isFasting != s.isFasting || !old.hcSyncEnabled)) {
             health.request(s)
@@ -179,6 +185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     UiButton(s(R.string.alertJokerRedeem)) { redeemJoker(e.end, e.durationMs) },
                 ),
             )
+            is EngineEvent.ExtraFastMissed -> alert(s(R.string.alertExtraFastTitle), s(R.string.alertExtraFastMsg, *hm(e.durationMs)))
             is EngineEvent.GoalMissed -> alert(s(R.string.alertPityTitle), s(R.string.alertPityMsg, "h" to e.durationMs / 3_600_000, "target" to e.target))
             is EngineEvent.StreakEnded -> alert(s(R.string.alertStreakEndedTitle), s(R.string.alertStreakEndedMsg, "h" to e.durationMs / 3_600_000, "target" to e.target))
             is EngineEvent.JokerEarnedBase -> alert(s(R.string.jokerEarnedTitle), s(R.string.jokerEarnedBase, "weeks" to e.weeks), haptic = true)
@@ -242,6 +249,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (engine.wouldSucceed(st, end)) {
             alert(
                 s(R.string.alertEndFastTitle), s(R.string.alertEndFastMsg),
+                listOf(
+                    UiButton(s(R.string.btnContinueFasting), UiButton.Style.CANCEL),
+                    UiButton(s(R.string.btnEnd), UiButton.Style.DESTRUCTIVE) { applyResult(engine.endFast(_state.value, end)) },
+                ),
+            )
+        } else if (engine.isDayCounted(st, engine.dateOf(end))) {
+            alert(
+                s(R.string.alertEndFastTitle), s(R.string.alertEndExtraFastMsg),
                 listOf(
                     UiButton(s(R.string.btnContinueFasting), UiButton.Style.CANCEL),
                     UiButton(s(R.string.btnEnd), UiButton.Style.DESTRUCTIVE) { applyResult(engine.endFast(_state.value, end)) },
@@ -342,10 +357,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ Verlauf
 
-    /** @return Fehlermeldung oder null bei Erfolg */
-    fun saveEntry(id: String?, start: Instant, end: Instant): String? {
-        if (!end.isAfter(start)) return s(R.string.alertTimeCheckMsg)
-        if (end.isAfter(Instant.now().plusSeconds(60))) return s(R.string.alertTimeCheckMsg)
+    /** Grund, warum ein Eintrag nicht gespeichert wurde; [canConfirm] = nach Rückfrage trotzdem möglich. */
+    data class SaveProblem(val message: String, val canConfirm: Boolean)
+
+    /** @return null bei Erfolg */
+    fun saveEntry(id: String?, start: Instant, end: Instant, confirmed: Boolean): SaveProblem? {
+        val problem = engine.checkEntry(_state.value, id, start, end)
+        val msg = when (problem) {
+            FastingEngine.EntryProblem.ORDER -> s(R.string.alertVacationEndAfterStart)
+            FastingEngine.EntryProblem.FUTURE -> s(R.string.entryInFuture)
+            FastingEngine.EntryProblem.OVERLAP -> s(R.string.entryOverlap)
+            FastingEngine.EntryProblem.LONG -> if (confirmed) null else s(R.string.entryLong, *hm(Duration.between(start, end).toMillis()))
+            null -> null
+        }
+        if (msg != null) return SaveProblem(msg, problem == FastingEngine.EntryProblem.LONG)
         applyResult(engine.addEntry(_state.value, start, end, id))
         return null
     }

@@ -67,6 +67,7 @@ object Reminders {
     private data class Plan(val at: Instant, val title: String, val body: String, val type: String, val target: Long = 0L)
 
     /** Alles außer der Backup-Erinnerung neu planen. */
+    @Synchronized
     fun rescheduleAll(ctx: Context, s: AppState, engine: FastingEngine = FastingEngine()) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -79,6 +80,11 @@ object Reminders {
         val plans = mutableListOf<Plan>()
         fun oneOff(at: Instant, title: String, body: String) {
             if (at.isAfter(now) && !engine.isInVacationWindow(s, at)) plans += Plan(at, title, body, TYPE_REMINDER)
+        }
+
+        // Urlaubsende
+        s.vacationEnd?.takeIf { s.vacationMode && it.isAfter(now) }?.let {
+            plans += Plan(it, ctx.getString(R.string.notifVacationEndTitle), ctx.getString(R.string.notifVacationEndBody), TYPE_REMINDER)
         }
 
         // Wochenbericht: montags 10:00, nächste 4 Wochen; übersprungen, wenn die ganze Vorwoche Urlaub war

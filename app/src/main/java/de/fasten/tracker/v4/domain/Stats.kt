@@ -48,7 +48,8 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
 
     data class WeekdayStat(val day: DayOfWeek, val successRate: Int?, val avgMs: Long?, val count: Int = 0)
     data class Quality(val score: Int, val trend: Double?)
-    data class MonthOverview(val success: Int, val fail: Int, val notTracked: Int, val trackableDays: Int)
+    /** Alles in Tagen. [trackableDays] ohne Urlaubstage und ohne den heutigen Tag, solange er offen ist. */
+    data class MonthOverview(val success: Int, val fail: Int, val notTracked: Int, val trackableDays: Int, val jokers: Int = 0, val vacation: Int = 0)
     data class MonthStat(val month: java.time.YearMonth, val rate: Int?, val count: Int)
     data class Run(val length: Int, val from: LocalDate, val to: LocalDate)
 
@@ -163,12 +164,20 @@ class Stats(private val engine: FastingEngine, private val zone: ZoneId) {
 
     fun monthOverview(s: AppState, today: LocalDate): MonthOverview {
         val start = today.withDayOfMonth(1)
-        val inMonth = s.history.filter { !engine.dateOf(it.end).isBefore(start) }
-        val success = inMonth.count { it.type == EntryType.FAST && it.targetReached }
-        val fail = inMonth.count { it.type == EntryType.FAST && !it.targetReached && !it.usedGrace }
-        val firstDay = inMonth.minOfOrNull { engine.dateOf(it.end) }?.dayOfMonth ?: today.dayOfMonth
-        val trackable = today.dayOfMonth - firstDay + 1
-        return MonthOverview(success, fail, maxOf(0, trackable - success - fail), trackable)
+        val byDay = s.history.groupBy { engine.dateOf(it.end) }.filterKeys { !it.isBefore(start) && !it.isAfter(today) }
+        // Je Tag zählt das Beste: Fasten (auch mit Gnadenfrist), dann Joker, Urlaub, Abbruch
+        var success = 0; var jokers = 0; var vacation = 0; var fail = 0
+        for (entries in byDay.values) when {
+            entries.any { it.type == EntryType.FAST && (it.targetReached || it.usedGrace) } -> success++
+            entries.any { it.type == EntryType.JOKER } -> jokers++
+            entries.any { it.type == EntryType.VACATION } -> vacation++
+            else -> fail++
+        }
+        val trackedBefore = s.history.any { engine.dateOf(it.end).isBefore(start) }
+        val first = if (trackedBefore) start else byDay.keys.minOrNull() ?: today
+        val last = if (today in byDay) today else today.minusDays(1)
+        val days = maxOf(0, java.time.temporal.ChronoUnit.DAYS.between(first, last).toInt() + 1)
+        return MonthOverview(success, fail, maxOf(0, days - byDay.size), days - vacation, jokers, vacation)
     }
 
     /** Längste Folge aufeinanderfolgender Kalendertage mit erfolgreichem Fasten. */
