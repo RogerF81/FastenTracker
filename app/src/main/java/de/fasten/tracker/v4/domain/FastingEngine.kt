@@ -78,6 +78,27 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
     // ---------------------------------------------------------------- Einträge
 
+    enum class EntryProblem { ORDER, FUTURE, OVERLAP, LONG }
+
+    /** Prüft einen von Hand erfassten Eintrag. [EntryProblem.LONG] ist nur eine Rückfrage, alles andere ein Fehler. */
+    fun checkEntry(s: AppState, id: String?, start: Instant, end: Instant): EntryProblem? {
+        fun overlaps(from: Instant, to: Instant) = start.plusSeconds(60).isBefore(to) && end.minusSeconds(60).isAfter(from) // Sekunden aus der Minutenauswahl zählen nicht
+        val running = s.startTime.takeIf { s.isFasting && id == null } // beim Bearbeiten zieht syncRunningTimers den Beginn nach
+        return when {
+            !end.isAfter(start) -> EntryProblem.ORDER
+            end.isAfter(now().plusSeconds(60)) -> EntryProblem.FUTURE
+            s.history.any { it.type == EntryType.FAST && it.id != id && overlaps(it.start, it.end) } -> EntryProblem.OVERLAP
+            running != null && end.minusSeconds(60).isAfter(running) -> EntryProblem.OVERLAP
+            Duration.between(start, end).toHours() >= LONG_FAST_HOURS -> EntryProblem.LONG
+            else -> null
+        }
+    }
+
+    /** War der geänderte oder gelöschte Eintrag der Rekord, gilt wieder der längste verbliebene. */
+    private fun refreshRecord(s: AppState, old: FastEntry?): AppState =
+        if (old?.type != EntryType.FAST || old.durationMs != s.longestFastMs) s
+        else s.copy(longestFastMs = s.history.filter { it.type == EntryType.FAST && (it.targetReached || it.usedGrace) }.maxOfOrNull { it.durationMs } ?: 0)
+
     fun addEntry(s0: AppState, start: Instant, end: Instant, existingId: String?, skipJokerPrompt: Boolean = false): EngineResult {
         val durationMs = Duration.between(start, end).toMillis()
         val target = targetFor(s0, start)
@@ -89,7 +110,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
         if (existingId != null) {
             val newHistory = sortDesc(s0.history.map { if (it.id == existingId) entry else it })
-            val edited = releaseGrace(s0.copy(history = newHistory), existing)
+            val edited = refreshRecord(releaseGrace(s0.copy(history = newHistory), existing), existing)
             var s = restoreBrokenStreak(edited, dateOf(end), events) ?: recomputeStreak(edited, s0.history)
             if (durationMs > s.longestFastMs) s = s.copy(longestFastMs = durationMs)
             s = syncRunningTimers(s, entry)
@@ -98,7 +119,9 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
         var successful = c.reached
         var lastGrace = s0.lastGraceDate
-        if (c.nearMiss) {
+        if (!successful && isDayCounted(s0, dateOf(end))) {
+            events += EngineEvent.ExtraFastMissed(durationMs)
+        } else if (c.nearMiss) {
             if (!graceUsedThisWeek(s0)) {
                 successful = true
                 lastGrace = now()
@@ -151,7 +174,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     fun deleteEntry(s0: AppState, id: String): EngineResult {
         val entry = s0.history.firstOrNull { it.id == id } ?: return EngineResult(s0)
         val newHistory = s0.history.filter { it.id != id }
-        var s = recomputeStreak(releaseGrace(s0.copy(history = newHistory), entry), s0.history)
+        var s = recomputeStreak(refreshRecord(releaseGrace(s0.copy(history = newHistory), entry), entry), s0.history)
         // Laufende Essenszeit nachziehen, falls sie durch den gelöschten Eintrag definiert war
         if (s.isEating && s.eatingStartTime != null && entry.type == EntryType.FAST &&
             abs(Duration.between(entry.end, s.eatingStartTime).toMillis()) < 60_000
@@ -187,6 +210,9 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
     }
 
     // ---------------------------------------------------------------- Streak
+
+    /** Ist dieser Tag schon durch Fasten, Joker oder Urlaub abgedeckt? */
+    fun isDayCounted(s: AppState, day: LocalDate = today()): Boolean = s.lastSuccessDate == day || day in coveredDays(s.history)
 
     private fun coveredDays(history: List<FastEntry>): Set<LocalDate> = history
         .filter { it.type != EntryType.FAST || it.targetReached || it.usedGrace }
@@ -644,7 +670,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
 
     /** Heute schon erfolgreich → heute, sonst gestern. Sonst würde die korrigierte Serie am nächsten Morgen reißen. */
     private fun correctedSuccessDate(s: AppState): LocalDate =
-        today().let { if (s.lastSuccessDate == it || it in coveredDays(s.history)) it else it.minusDays(1) }
+        today().let { if (isDayCounted(s, it)) it else it.minusDays(1) }
 
     // ---------------------------------------------------------------- Hilfen
 
@@ -661,6 +687,7 @@ class FastingEngine(private val clock: Clock = Clock.systemDefaultZone()) {
         const val FULL_TOLERANCE_MIN = 10
         const val GRACE_WINDOW_MIN = 60
         const val RESTORE_DAYS = 7
+        const val LONG_FAST_HOURS = 30
         const val MAX_VACATIONS_PER_YEAR = 5
         const val MIN_VACATION_DAYS = 3
         const val MAX_VACATION_DAYS = 42

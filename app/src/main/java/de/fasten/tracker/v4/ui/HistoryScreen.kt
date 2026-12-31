@@ -199,24 +199,24 @@ private fun EntryDialog(vm: AppViewModel, entry: FastEntry?, onClose: () -> Unit
     val now = Instant.now().truncatedTo(ChronoUnit.MINUTES)
     var start by remember { mutableStateOf(entry?.start ?: now.minus(Duration.ofHours(vm.state.value.targetHours.toLong()))) }
     var end by remember { mutableStateOf(entry?.end ?: now) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<AppViewModel.SaveProblem?>(null) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(tr(if (entry == null) R.string.modalAddEntry else R.string.modalEditEntry)) },
         text = {
             Column {
-                DateTimeField(tr(R.string.startTimeLabel), start, { start = it; error = null }, showNow = false)
-                DateTimeField(tr(R.string.endTimeLabel), end, { end = it; error = null })
+                DateTimeField(tr(R.string.startTimeLabel), start, { start = it; problem = null }, showNow = false)
+                DateTimeField(tr(R.string.endTimeLabel), end, { end = it; problem = null })
                 val dur = Duration.between(start, end).toMillis()
                 Text(if (dur > 0) Fmt.hm(dur) else "–", color = FtColors.Orange, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp))
-                error?.let { Text(it, color = FtColors.Red, modifier = Modifier.padding(top = 6.dp)) }
+                problem?.let { Text(it.message, color = if (it.canConfirm) FtColors.Amber else FtColors.Red, modifier = Modifier.padding(top = 6.dp)) }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val err = vm.saveEntry(entry?.id, start, end)
-                if (err == null) onClose() else error = err
-            }) { Text(tr(R.string.btnSave)) }
+                val p = vm.saveEntry(entry?.id, start, end, confirmed = problem?.canConfirm == true)
+                if (p == null) onClose() else problem = p
+            }) { Text(tr(if (problem?.canConfirm == true) R.string.btnSaveAnyway else R.string.btnSave)) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr(R.string.btnCancel)) } },
     )

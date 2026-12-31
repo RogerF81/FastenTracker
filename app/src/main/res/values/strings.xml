@@ -532,4 +532,13 @@
     <string name="alertVacationEndInPast" formatted="false">"The end must be in the future. To end it now, use “Cancel”."</string>
     <string name="alertVacationFastCounted" formatted="false">"Your running fast had reached its goal and was ended and counted at the start of your vacation."</string>
     <string name="alertVacationFastDropped" formatted="false">"Your running fast had not reached its goal when your vacation started. It was discarded without consequences."</string>
+    <string name="alertExtraFastTitle" formatted="false">"Entry saved"</string>
+    <string name="alertExtraFastMsg" formatted="false">"%{h}h %{m}min – target not reached, but this day already counts. Your streak is unchanged."</string>
+    <string name="alertEndExtraFastMsg" formatted="false">"You haven\'t reached your target yet. Today already counts, so your streak won\'t change. End fasting?"</string>
+    <string name="entryInFuture" formatted="false">"The end is in the future."</string>
+    <string name="entryOverlap" formatted="false">"This period overlaps with another fast."</string>
+    <string name="entryLong" formatted="false">"That would be %{h}h %{m}min. Are the date and time correct?"</string>
+    <string name="btnSaveAnyway" formatted="false">"Save anyway"</string>
+    <string name="statsMonthJokers" formatted="false">"Jokers"</string>
+    <string name="statsMonthVacation" formatted="false">"Vacation"</string>
 </resources>

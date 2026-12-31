@@ -10,6 +10,9 @@
 - Fix: the vacation allowance is counted in the year the vacation starts
 - Fix: correcting the streak after a successful day made it break the next morning
 - Fix: adding a second fast for a day already counted increased the streak
+- Stopping an extra fast on a day that already counts no longer threatens to reset the streak and uses neither joker nor grace period
+- History entries are checked: overlaps are rejected, 30 hours or more need confirmation; correcting or deleting a record entry corrects the record
+- Month overview counts days and shows joker and vacation days separately
 - Fix: a joker for a late entry ended the running fast
 - Fix: deleting an entry releases the grace period it used
 - Fix: the latest change could get lost or be overwritten by an older state when saving

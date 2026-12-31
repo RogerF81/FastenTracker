@@ -185,6 +185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     UiButton(s(R.string.alertJokerRedeem)) { redeemJoker(e.end, e.durationMs) },
                 ),
             )
+            is EngineEvent.ExtraFastMissed -> alert(s(R.string.alertExtraFastTitle), s(R.string.alertExtraFastMsg, *hm(e.durationMs)))
             is EngineEvent.GoalMissed -> alert(s(R.string.alertPityTitle), s(R.string.alertPityMsg, "h" to e.durationMs / 3_600_000, "target" to e.target))
             is EngineEvent.StreakEnded -> alert(s(R.string.alertStreakEndedTitle), s(R.string.alertStreakEndedMsg, "h" to e.durationMs / 3_600_000, "target" to e.target))
             is EngineEvent.JokerEarnedBase -> alert(s(R.string.jokerEarnedTitle), s(R.string.jokerEarnedBase, "weeks" to e.weeks), haptic = true)
@@ -248,6 +249,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (engine.wouldSucceed(st, end)) {
             alert(
                 s(R.string.alertEndFastTitle), s(R.string.alertEndFastMsg),
+                listOf(
+                    UiButton(s(R.string.btnContinueFasting), UiButton.Style.CANCEL),
+                    UiButton(s(R.string.btnEnd), UiButton.Style.DESTRUCTIVE) { applyResult(engine.endFast(_state.value, end)) },
+                ),
+            )
+        } else if (engine.isDayCounted(st, engine.dateOf(end))) {
+            alert(
+                s(R.string.alertEndFastTitle), s(R.string.alertEndExtraFastMsg),
                 listOf(
                     UiButton(s(R.string.btnContinueFasting), UiButton.Style.CANCEL),
                     UiButton(s(R.string.btnEnd), UiButton.Style.DESTRUCTIVE) { applyResult(engine.endFast(_state.value, end)) },
@@ -348,10 +357,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ Verlauf
 
-    /** @return Fehlermeldung oder null bei Erfolg */
-    fun saveEntry(id: String?, start: Instant, end: Instant): String? {
-        if (!end.isAfter(start)) return s(R.string.alertTimeCheckMsg)
-        if (end.isAfter(Instant.now().plusSeconds(60))) return s(R.string.alertTimeCheckMsg)
+    /** Grund, warum ein Eintrag nicht gespeichert wurde; [canConfirm] = nach Rückfrage trotzdem möglich. */
+    data class SaveProblem(val message: String, val canConfirm: Boolean)
+
+    /** @return null bei Erfolg */
+    fun saveEntry(id: String?, start: Instant, end: Instant, confirmed: Boolean): SaveProblem? {
+        val problem = engine.checkEntry(_state.value, id, start, end)
+        val msg = when (problem) {
+            FastingEngine.EntryProblem.ORDER -> s(R.string.alertVacationEndAfterStart)
+            FastingEngine.EntryProblem.FUTURE -> s(R.string.entryInFuture)
+            FastingEngine.EntryProblem.OVERLAP -> s(R.string.entryOverlap)
+            FastingEngine.EntryProblem.LONG -> if (confirmed) null else s(R.string.entryLong, *hm(Duration.between(start, end).toMillis()))
+            null -> null
+        }
+        if (msg != null) return SaveProblem(msg, problem == FastingEngine.EntryProblem.LONG)
         applyResult(engine.addEntry(_state.value, start, end, id))
         return null
     }

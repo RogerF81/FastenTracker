@@ -99,6 +99,8 @@ sealed interface EngineEvent {
     data class NearMissOfferJoker(val durationMs: Long, val end: Instant) : EngineEvent
     data class NearMissNoJoker(val durationMs: Long) : EngineEvent
     data class GoalMissedOfferJoker(val durationMs: Long, val end: Instant, val target: Int) : EngineEvent
+    /** Ziel verfehlt, aber der Tag zählt schon: keine Folgen für Serie, Gnadenfrist und Joker. */
+    data class ExtraFastMissed(val durationMs: Long) : EngineEvent
     data class GoalMissed(val durationMs: Long, val target: Int) : EngineEvent
     data class StreakEnded(val durationMs: Long, val target: Int) : EngineEvent
     data class JokerEarnedBase(val weeks: Int) : EngineEvent
